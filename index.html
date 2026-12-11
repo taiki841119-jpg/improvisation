@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>アドリブ・トレーナー — コードトーン & メロディックマイナー</title>
+<title>アドリブ・トレーナー — コードトーン & スケール</title>
 <style>
 :root{
   --bg:#13161b; --panel:#1c2129; --panel2:#242b35; --line:#323b48; --text:#e8ecf1; --sub:#9aa6b5;
@@ -100,8 +100,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
 <header>
   <h1>Ad-lib <span>Trainer</span></h1>
   <div class="tabs">
-    <button class="tab" data-tab="cs">コードトーン・ソロ (V7ビバップ)</button>
-    <button class="tab" data-tab="mm">メロディックマイナー</button>
+    <button class="tab" data-tab="cs" title="いろいろなコードのコードトーンでソロを組み立てる練習">コードトーン</button>
+    <button class="tab" data-tab="mm" title="スケールとそのモードを、コードに当てはめて使う練習">スケール</button>
   </div>
   <label class="inl" style="font-weight:600">楽器 <select id="instSel"></select></label>
   <div class="tip kbdTip"><kbd>Space</kbd> 再生/停止 &nbsp; <kbd>←</kbd><kbd>→</kbd> ポジション移動 &nbsp; 指板クリックで音が鳴ります</div>
@@ -125,7 +125,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   <!-- now playing -->
   <section class="card">
     <div id="now">
-      <div id="chordName">G7<small></small></div>
+      <div id="chordName"><small></small></div>
       <div>
         <div id="nextName"></div>
         <div id="chips"></div>
@@ -145,10 +145,10 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   <section class="card" id="boardWrap">
     <div class="row" style="margin-bottom:8px">
       <label class="inl">表示 <select id="labelMode"></select></label>
-      <label class="inl"><input type="checkbox" id="winOn"> ブロック表示</label>
-      <button id="winL" title="ブロック全体を1フレット左へ">◀</button>
+      <label class="inl"><input type="checkbox" id="winOn"> ポジション枠を表示</label>
+      <button id="winL" title="枠全体を1フレット左へ">◀</button>
       <b id="winStartVal" style="color:var(--acc);min-width:90px;text-align:center"></b>
-      <button id="winR" title="ブロック全体を1フレット右へ">▶</button>
+      <button id="winR" title="枠全体を1フレット右へ">▶</button>
       <label class="inl"><input type="checkbox" id="flip"> 低音弦を上に</label>
       <div class="sep"></div>
       <button id="demoArp">♪ アルペジオ試聴</button>
@@ -265,15 +265,17 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
       </div>
       <h3>指板に表示する音</h3>
       <div class="row" id="layers"></div>
-      <p class="tip">● 塗り＝コードトーン ／ 紫＝テンション ／ 灰色＝スケール音 ／ 点線＝ビバップ経過音 ／ ピンク▲▼＝次のコードの3rd・7thへの半音アプローチ（▲下から／▼上から） ／ 点線リング＝次のコードのコードトーン（先読み）</p>
+      <p class="tip">● 塗り＝コードトーン ／ 紫＝テンション ／ 灰色＝スケール音 ／ 点線＝経過音（ビバップ・スケールで足す音） ／ ピンク▲▼＝次のコードの3rd・7thへの半音アプローチ（▲下から／▼上から） ／ 点線リング＝次のコードのコードトーン（先読み）</p>
     </section>
   </div>
 
-  <!-- ===== melodic minor panel ===== -->
+  <!-- ===== scale panel ===== -->
   <div class="cols hidden" id="panel-mm">
     <section class="card">
-      <h2>メロディックマイナー</h2>
+      <h2>スケール</h2>
       <div class="grid2">
+        <span>スケール</span>
+        <select id="scFam"></select>
         <span>指定方法</span>
         <div class="row"><label class="inl"><input type="radio" name="mmSpec" value="key"> キーで</label><label class="inl"><input type="radio" name="mmSpec" value="root"> 使うコードのルートで</label></div>
         <span id="mmRootLbl">キー</span>
@@ -281,7 +283,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
         <span>バッキング</span>
         <select id="mmProg">
           <option value="vamp">選んだモードのコードで1発</option>
-          <option value="251m">マイナー II-V-I（キー基準）</option>
+          <option value="251m" id="scProg251">II-V-I（キー基準）</option>
           <option value="cycle">4度進行（モード固定で12キー）</option>
         </select>
         <span>1コードの小節数</span>
@@ -295,16 +297,9 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
       <div class="row" id="diaBtns" style="gap:6px"></div>
     </section>
     <section class="card">
-      <h2>当てはめ早見表</h2>
-      <table class="tip">
-        <tr><td><b>X7alt</b></td><td>半音上のメロディックマイナー</td><td>G7alt → A♭ mm</td></tr>
-        <tr><td><b>X7(♯11)</b></td><td>完全5度上</td><td>G7(♯11) → D mm</td></tr>
-        <tr><td><b>Xm7(♭5)</b></td><td>短3度上</td><td>Am7(♭5) → C mm</td></tr>
-        <tr><td><b>X7(♭13)</b></td><td>完全4度上</td><td>G7(♭13) → C mm</td></tr>
-        <tr><td><b>XM7(♯5)</b></td><td>短3度下</td><td>E♭M7(♯5) → C mm</td></tr>
-        <tr><td><b>X7sus4(♭9)</b></td><td>全音下</td><td>D7sus4(♭9) → C mm</td></tr>
-        <tr><td><b>XmM7 / Xm6</b></td><td>同じルート</td><td>Cm6 → C mm</td></tr>
-      </table>
+      <h2 id="scChartTitle">当てはめ早見表</h2>
+      <p class="tip" style="margin-top:0">このコードには、どのキーのスケールを使うか（X = コードのルート）</p>
+      <table class="tip" id="scChart"></table>
       <h3>練習メニュー（チェックで記録）</h3>
       <div class="ex" id="mmEx"></div>
     </section>
@@ -372,7 +367,7 @@ const DEF={
  tab:'cs', step:1, bpm:120, swing:0.64, countIn:true, click:'off',
  vol:{bass:0.85,piano:0.55,drums:0.55,click:0.5},
  cs:{prog:'vamp',root:'G',q:'maj7',bs:4,blk:0,bpc:2,layers:{tones:true,tens:false,scale:false,pass:false,appr:false,next:true,guide:false}},
- mm:{spec:'key',key:'C',root:'G',mode:1,prog:'vamp',bpc:2,arp:true,next:true},
+ mm:{fam:'mm',spec:'key',key:'C',root:'G',mode:1,prog:'vamp',bpc:2,arp:true,next:true}, // スケール練習（fam＝スケールの系統）
  inst:'guitar',  // 楽器：guitar / bass4 / bass5
  instSets:{},    // 今使っていない楽器のポジション（楽器ごとに別々に保存）
  posSets:null,   // コードタイプ別のポジション {common:[…], '7':[…], …}
@@ -753,24 +748,43 @@ function demo(kind){
 }
 
 /* ================= ステップ・練習メニュー ================= */
+/* 練習ステップ：どのコードタイプでも使えるように、文章は「今選んでいるコード」から作る
+   （c = 例に使うコード名, t = コードトーンの度数, g = ガイドトーン, bn = ビバップ・スケール） */
+function stepCtx(){
+  const c=S.cs,q=Q[c.q]||Q['7'],r=c.root;
+  const nx=ROOTS[(pcOf(r)+5)%12];
+  const g=q.tones.filter(t=>['third','seventh'].includes(roleOf(t)));
+  return{ch:fmt(r)+q.sym,nx:fmt(nx)+q.sym,sym:q.sym,t:q.tones.map(fmtT).join('・'),tl:q.tones.map(fmtT).join('→'),
+    g:g.map(fmtT).join('・'),top:fmtT(q.tones[q.tones.length-1]),bn:q.bn&&q.bn!=='—'?q.bn:q.sn,np:POS_N()};
+}
+const POS_N=()=>S.positions?S.positions.length:7;
 const STEPS={
- 1:{t:'G7 ワンコード',d:'G7一発のバッキングで <b>コードトーン（R・3・5・♭7）だけ</b> でソロ。まずは1つのブロック（オレンジ枠）から出ずに、どの弦でもすぐコードトーンが見えるようにします。「ポジション」の番号ボタン（キーボードの数字キーでも可）で枠を切り替え、全ポジションで同じことができるようにしましょう。各ポジションのフレットは「✎ フレットを編集」で自分の型に合わせて変えられます。',
-   ex:['1ポジションでR→3→5→♭7を上行・下行（4分音符→8分音符）','3rdから／5thから／♭7thから始める4音アルペジオ','7ポジションすべてで同じ練習','2つのポジションをまたいで横移動しながらつなぐ','8分音符でコードトーンだけを使い2コーラス止まらずソロ']},
- 2:{t:'4度進行（ブロック指定）',d:'G7→C7→F7→B♭7…の4度進行。<b>ブロック（ポジション）を1つ指定し、その枠から出ずに</b>コードを追いかけます。ブロックはコードが変わっても固定のままです。進むコードの数は「コードのグループ」（2〜4コード → 全12）で少しずつ増やします。点線リングは<b>次のコードのコードトーン</b>。チェンジの瞬間に、今いる場所から一番近い次のコードトーンへ移動します（ガイドトーン強調で3rd・7thだけ明るく表示）。',
-   ex:['ブロックを1つ指定し、2コードのグループで、チェンジの1拍目に最も近いコードトーンへ着地','ガイドトーン：G7の♭7(F)→C7の3rd(E)のように半音で解決する線を弾く','4コード → 12コードへ拡張（ブロックは固定のまま）','1コード1小節に縮めて同じ練習','7ポジションすべてのブロックで12コード一周']},
- 3:{t:'経過音を加える',d:'コードトーンの間に <b>ビバップ経過音（点線）・スケール音（灰）・半音アプローチ（ピンク▲▼）</b> を入れます。ビバップ・ドミナントを8分音符で下行すると、拍頭にコードトーンが来ることを確認しましょう。フレーズの終わりは次のコードの3rdか7thへ。',
-   ex:['ビバップ・ドミナントを下行（拍頭＝コードトーンになっているか）','コードトーンに半音下からアプローチ','エンクロージャー（上下から挟む）で次のコードの3rdへ着地','9th・13thを経過音的に使う','ブロックを固定した4度進行で、経過音入りのソロを2コーラス']},
- 4:{t:'いろいろなコード',d:'コードタイプを <b>M7・m7・m7(♭5)・dim7・mM7</b> などに変えて Step1〜3 を繰り返します。II-V-I 進行も選べます。表示レイヤー・コードのグループ・ブロックは自由に組み合わせOK。',
-   ex:['M7ワンコードでStep1の練習','m7ワンコードでStep1の練習','m7(♭5)とdim7のコードトーンを全ポジションで','メジャーII-V-Iでガイドトーンをつなぐ','マイナーII-V-I（m7♭5→7alt→mM7）','4度進行をm7・M7でも一周']},
- mm:{ex:['1ポジションで1オクターブ→2オクターブ上行・下行','3度音程シーケンス（1-♭3, 2-4, ♭3-5 …）','各度数の4和音アルペジオ（ダイアトニック・コード）','G7altにA♭メロディックマイナー（オルタード）','G7(♯11)にDメロディックマイナー（リディアン・ドミナント）','マイナーII-V-Iで3つのメロディックマイナーを切り替え','4度進行で12キー、ポジション枠から出ずに']}
+ 1:{t:'ワンコード',d:x=>`選んだコード（今は <b>${x.ch}</b>）1つのバッキングで、<b>コードトーン（${x.t}）だけ</b>でソロをします。まずは1つのポジション（オレンジ枠）から出ずに、どの弦でもすぐコードトーンが見えるようにします。「ポジション」の番号ボタン（キーボードの数字キーでも可）で枠を切り替え、全ポジションで同じことができるようにしましょう。コードは<b>ページ上部</b>でいつでも変えられます。各ポジションのフレットは「✎ フレットを編集」で自分の型に合わせて変えられます。`,
+   ex:x=>[`1ポジションで ${x.tl} を上行・下行（4分音符→8分音符）`,'R以外（3rd・5th・7th）から始める4音アルペジオ',`${x.np}ポジションすべてで同じ練習`,'2つのポジションをまたいで横移動しながらつなぐ','8分音符でコードトーンだけを使い2コーラス止まらずソロ']},
+ 2:{t:'4度進行（ポジション固定）',d:x=>`${x.ch}→${x.nx}→… のように<b>4度ずつ進む進行</b>です。<b>ポジションを1つ決めて、その枠から出ずに</b>コードを追いかけます。枠はコードが変わっても固定のままです。進むコードの数は「コードのグループ」（2〜4コード → 全12）で少しずつ増やします。点線リングは<b>次のコードのコードトーン</b>。チェンジの瞬間に、今いる場所から一番近い次のコードトーンへ移動します（「ガイドトーン強調」で ${x.g||'3rd・7th'} だけ明るく表示）。`,
+   ex:x=>['ポジションを1つ決め、2コードのグループで、チェンジの1拍目に最も近いコードトーンへ着地',`ガイドトーン（${x.g||'3rd・7th'}）だけで、コードが変わるたびに近い音へ半音・全音でつなぐ`,'4コード → 12コードへ拡張（ポジションは固定のまま）','1コード1小節に縮めて同じ練習',`${x.np}ポジションすべてで12コード一周`]},
+ 3:{t:'経過音を加える',d:x=>`コードトーンの間に <b>経過音（点線）・スケール音（灰）・半音アプローチ（ピンク▲▼）</b> を入れます。今のコードのビバップ・スケールは「<b>${x.bn}</b>」。8分音符で上行・下行すると、拍の頭にコードトーンが来ることを確認しましょう。フレーズの終わりは次のコードの3rdか7thへ。`,
+   ex:x=>[`ビバップ・スケール（${x.bn}）を下行（拍の頭＝コードトーンになっているか）`,'コードトーンに半音下からアプローチ','エンクロージャー（上下から挟む）で次のコードの3rdへ着地','テンション（9th・11th・13th）を経過音的に使う','ポジション固定の4度進行で、経過音入りのソロを2コーラス']},
+ 4:{t:'II-V-I・コードタイプを広げる',d:x=>`<b>II-V-I</b>（メジャー／マイナー）では、コードタイプが1小節ごとに変わります（例：メジャーなら m7 → 7 → M7）。Step1〜3 の練習を、この流れの中で行います。さらに、ページ上部でコードタイプ（M7・m7・m7(♭5)・dim7・mM7・7alt…）を変えて、<b>すべてのコードタイプで Step1〜3</b> を繰り返しましょう。よく使うタイプは「専用のポジション」を作ると便利です。`,
+   ex:x=>['メジャーII-V-Iで、各コードのコードトーンだけでソロ','メジャーII-V-Iで、ガイドトーン（3rd・7th）をつなぐ','マイナーII-V-I（m7(♭5)→7alt→mM7）で同じ練習','M7・m7・m7(♭5)・dim7 でそれぞれ Step1','練習したコードタイプで4度進行を一周（Step2）']}
 };
-function applyStep(n){
+/* スケールの系統（今はメロディックマイナー。将来ほかのスケールを追加できるようにまとめておく） */
+const SCALE_FAMILIES={
+ mm:{name:'メロディックマイナー',abbr:'mm',ii_v_i:'マイナー II-V-I（キー基準）',
+   chart:[['X7alt','半音上','G7alt → A♭ mm'],['X7(♯11)','完全5度上','G7(♯11) → D mm'],['Xm7(♭5)','短3度上','Am7(♭5) → C mm'],
+     ['X7(♭13)','完全4度上','G7(♭13) → C mm'],['XM7(♯5)','短3度下','E♭M7(♯5) → C mm'],['X7sus4(♭9)','全音下','D7sus4(♭9) → C mm'],['XmM7 / Xm6','同じルート','Cm6 → C mm']],
+   ex:['7alt に半音上のメロディックマイナー（第7モード・オルタード）','7(♯11) に5度上のメロディックマイナー（第4モード・リディアン・ドミナント）','マイナーII-V-I で、コードごとにメロディックマイナーのキーを切り替える']}
+};
+const FAM=()=>SCALE_FAMILIES[S.mm.fam]||SCALE_FAMILIES.mm;
+/* スケール練習のメニュー：どのスケールでも共通の練習 ＋ そのスケール特有の当てはめ */
+const scaleEx=f=>[`1ポジションで${f.name}を1オクターブ→2オクターブ上行・下行`,'3度音程のシーケンス（1つ飛ばしで上行・下行）','各度数から始める4和音アルペジオ（ダイアトニック・コード）','モードを1つ選び、そのコードのバッキングで特徴音（ルートとの違いが出る音）を狙う',...f.ex,'4度進行で12キー、ポジション枠から出ずに'];
+function applyStep(n){ // 今選んでいるルート・コードタイプはそのまま（G7などに固定しない）
   S.step=n;const c=S.cs;
-  if(n===1){Object.assign(c,{prog:'vamp',root:'G',q:'7',bpc:2});c.layers={tones:true,tens:false,scale:false,pass:false,appr:false,next:false,guide:false};}
-  if(n===2){Object.assign(c,{prog:'cycle',root:'G',q:'7',bs:2,blk:0,bpc:2});c.layers={tones:true,tens:false,scale:false,pass:false,appr:false,next:true,guide:true};}
-  if(n===3){Object.assign(c,{prog:'cycle',q:'7'});c.layers={tones:true,tens:true,scale:true,pass:true,appr:true,next:true,guide:false};}
-  if(n===4){Object.assign(c,{prog:'vamp',q:'maj7'});c.layers={tones:true,tens:false,scale:false,pass:false,appr:false,next:true,guide:false};}
-  update();
+  if(n===1){Object.assign(c,{prog:'vamp',bpc:2});c.layers={tones:true,tens:false,scale:false,pass:false,appr:false,next:false,guide:false};}
+  if(n===2){Object.assign(c,{prog:'cycle',bs:2,blk:0,bpc:2});c.layers={tones:true,tens:false,scale:false,pass:false,appr:false,next:true,guide:true};}
+  if(n===3){Object.assign(c,{prog:'cycle'});c.layers={tones:true,tens:true,scale:true,pass:true,appr:true,next:true,guide:false};}
+  if(n===4){Object.assign(c,{prog:'251',bpc:2});c.layers={tones:true,tens:false,scale:false,pass:false,appr:false,next:true,guide:true};}
+  viewIdx=0;update();
 }
 function renderEx(box,key,list){
   box.innerHTML=list.map((t,i)=>{const id=key+'-'+i,on=!!S.checks[id];return`<label class="${on?'done':''}"><input type="checkbox" data-id="${id}" ${on?'checked':''}><span>${t}</span></label>`;}).join('');
@@ -784,7 +798,7 @@ function renderPanels(){
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
   $('#panel-cs').classList.toggle('hidden',S.tab!=='cs');$('#panel-mm').classList.toggle('hidden',S.tab!=='mm');
   // label select
-  const lm=S.tab==='cs'?[['deg','度数'],['name','音名']]:[['deg','度数（モード基準）'],['mmkey','度数（mmキー基準）'],['name','音名']];
+  const lm=S.tab==='cs'?[['deg','度数'],['name','音名']]:[['deg','度数（モード基準）'],['mmkey','度数（スケールの主音基準）'],['name','音名']];
   if(S.tab==='cs'&&S.view.label==='mmkey')S.view.label='deg';
   opts($('#labelMode'),lm,S.view.label);
   $('#winOn').checked=S.view.win;$('#flip').checked=S.view.flip;
@@ -831,9 +845,10 @@ function renderPanels(){
   }
   if(S.tab==='cs'){
     const c=S.cs;
-    $('#steps').innerHTML=[1,2,3,4].map(n=>{const ex=STEPS[n].ex,d=ex.filter((_,i)=>S.checks[n+'-'+i]).length;
+    const x=stepCtx();
+    $('#steps').innerHTML=[1,2,3,4].map(n=>{const ex=STEPS[n].ex(x),d=ex.filter((_,i)=>S.checks[n+'-'+i]).length;
       return`<button class="step ${S.step===n?'on':''}" data-step="${n}"><b>STEP ${n} ・ ${d}/${ex.length}</b>${STEPS[n].t}</button>`;}).join('');
-    $('#stepDesc').innerHTML=STEPS[S.step].d;renderEx($('#csEx'),S.step,STEPS[S.step].ex);
+    $('#stepDesc').innerHTML=STEPS[S.step].d(x);renderEx($('#csEx'),S.step,STEPS[S.step].ex(x));
     $('#csProg').value=c.prog;
     $('#csRootLbl').textContent=c.prog==='cycle'?'開始コード':c.prog.startsWith('251')?'キー（I）':'ルート';
     opts($('#csRoot'),ROOTS.map(r=>[r,fmt(r)]),c.root);
@@ -847,14 +862,19 @@ function renderPanels(){
   }else{
     const m=S.mm;
     document.querySelectorAll('input[name=mmSpec]').forEach(r=>r.checked=r.value===m.spec);
-    $('#mmRootLbl').textContent=m.spec==='key'?'キー（mmの主音）':'コードのルート';
+    $('#mmRootLbl').textContent=m.spec==='key'?'キー（スケールの主音）':'コードのルート';
     opts($('#mmRoot'),(m.spec==='key'?MMKEYS:ROOTS).map(r=>[r,fmt(r)]),m.spec==='key'?m.key:m.root);
     $('#mmProg').value=m.prog;$('#mmBpc').value=m.bpc;$('#mmArp').checked=m.arp;$('#mmNext').checked=m.next;
     const key=mmKeyName();
     $('#modeBtns').innerHTML=MODES.map((md,i)=>{const root=m.spec==='key'?spell(key,MM[i]):m.root;
       return`<button data-mode="${i+1}" class="${m.mode===i+1?'on':''}">${i+1}. ${md.n}<small>${fmt(root)}${Q[md.q].sym} に使う（${md.use}）</small></button>`;}).join('');
     $('#diaBtns').innerHTML=MM.map((t,i)=>`<button data-dia="${i+1}" class="${m.mode===i+1?'on':''}">${fmt(spell(key,t))}${DIA_SYM[i]}<span class="tip"> ${DIA_APP[i]}</span></button>`).join('');
-    renderEx($('#mmEx'),'mm',STEPS.mm.ex);
+    const f=FAM();
+    opts($('#scFam'),Object.entries(SCALE_FAMILIES).map(([k,v])=>[k,v.name+'（7つのモード）']),S.mm.fam);
+    $('#scProg251').textContent=f.ii_v_i;
+    $('#scChartTitle').textContent=`当てはめ早見表（${f.name}）`;
+    $('#scChart').innerHTML=f.chart.map(([a,b,c])=>`<tr><td><b>${a}</b></td><td>${b}の${f.name}</td><td>${c}</td></tr>`).join('');
+    renderEx($('#mmEx'),'mm',scaleEx(f));
   }
   // legend
   const lg=[['r','ルート'],['third','3rd'],['fifth','5th'],['seventh','7th/6th'],['tens','テンション'],['scale','スケール音']];
@@ -876,7 +896,7 @@ function refreshNow(){
     const{key,mode}=mmInfo(ch),md=MODES[mode-1];
     const notes=md.deg.map((t,j)=>fmt(spell(key,MM[(j+mode-1)%7]))).join(' ');
     $('#chordName small').textContent=md.n;
-    $('#info').innerHTML=`<b>${chordLabel(ch)}</b> ← <b>${fmt(key)} メロディックマイナー</b> の第${mode}モード「<b>${md.n}</b>」： ${notes} ／ 度数: ${md.deg.map(fmtT).join(' ')}`;
+    $('#info').innerHTML=`<b>${chordLabel(ch)}</b> ← <b>${fmt(key)} ${FAM().name}</b> の第${mode}モード「<b>${md.n}</b>」： ${notes} ／ 度数: ${md.deg.map(fmtT).join(' ')}`;
   }
   drawBoard();
 }
@@ -963,6 +983,7 @@ document.querySelectorAll('input[name=mmSpec]').forEach(r=>r.onchange=()=>{
   if(r.value==='root'){S.mm.root=ROOTS[pcOf(mmModeRoot())];}else{S.mm.key=mmKeyName();}
   S.mm.spec=r.value;update();});
 $('#mmRoot').onchange=e=>{if(S.mm.spec==='key')S.mm.key=e.target.value;else S.mm.root=e.target.value;viewIdx=0;update();};
+$('#scFam').onchange=e=>{if(SCALE_FAMILIES[e.target.value]){S.mm.fam=e.target.value;viewIdx=0;update();}};
 $('#mmProg').onchange=e=>{S.mm.prog=e.target.value;viewIdx=0;update();};
 $('#mmBpc').onchange=e=>{S.mm.bpc=+e.target.value;update();};
 $('#mmArp').onchange=e=>{S.mm.arp=e.target.checked;update();};
