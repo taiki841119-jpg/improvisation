@@ -53,6 +53,8 @@ input[type=range]{accent-color:var(--acc)}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .cols{display:grid;grid-template-columns:1.15fr 1fr;gap:12px}
 @media(max-width:1000px){.cols{grid-template-columns:1fr}#now{grid-template-columns:1fr}}
+.boardHint{display:none;color:var(--sub);font-size:11px;margin-top:4px}
+.cols>*,#now>*{min-width:0}
 h2{font-size:15px;margin:0 0 10px;color:var(--acc)}
 h3{font-size:13px;margin:12px 0 6px;color:var(--sub);font-weight:600}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -72,6 +74,26 @@ h3{font-size:13px;margin:12px 0 6px;color:var(--sub);font-weight:600}
 .tip td{padding:2px 10px 2px 0}
 .hidden{display:none!important}
 kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:11px}
+.admT{border-collapse:collapse;font-size:12px}
+.admT th,.admT td{padding:3px 4px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+.admT th{color:var(--sub);font-weight:600}
+.admT input[type=number]{width:44px;padding:3px 4px}
+.admT input[type=text]{width:130px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:3px 6px}
+.admT button{padding:3px 7px;font-size:12px}
+/* スマホ：指板は横スクロール（小さくなりすぎないよう固定幅） */
+@media(max-width:760px){
+  header{padding:8px 10px;gap:8px} main{padding:8px} .card{padding:10px;border-radius:10px}
+  #board{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:8px}
+  #boardWrap #board svg{width:1000px;max-width:none}
+  #chordName{font-size:36px;min-width:0}
+  .steps{grid-template-columns:repeat(2,1fr)}
+  .grid2{grid-template-columns:92px 1fr}
+  .grid2>*{min-width:0} .grid2 select{max-width:100%}
+  .tip table{display:block;overflow-x:auto}
+  button{padding:7px 11px}
+  .boardHint{display:block}
+  .kbdTip{display:none}
+}
 </style>
 </head>
 <body>
@@ -81,7 +103,9 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     <button class="tab" data-tab="cs">コードトーン・ソロ (V7ビバップ)</button>
     <button class="tab" data-tab="mm">メロディックマイナー</button>
   </div>
-  <div class="tip" style="margin-left:auto"><kbd>Space</kbd> 再生/停止 &nbsp; <kbd>←</kbd><kbd>→</kbd> ポジション移動 &nbsp; 指板クリックで音が鳴ります</div>
+  <label class="inl" style="font-weight:600">楽器 <select id="instSel"></select></label>
+  <div class="tip kbdTip"><kbd>Space</kbd> 再生/停止 &nbsp; <kbd>←</kbd><kbd>→</kbd> ポジション移動 &nbsp; 指板クリックで音が鳴ります</div>
+  <button id="adminBtn" class="hidden" style="margin-left:auto">⚙ マスター管理</button>
 </header>
 <main>
   <!-- transport -->
@@ -125,7 +149,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
       <button id="winL" title="ブロック全体を1フレット左へ">◀</button>
       <b id="winStartVal" style="color:var(--acc);min-width:90px;text-align:center"></b>
       <button id="winR" title="ブロック全体を1フレット右へ">▶</button>
-      <label class="inl"><input type="checkbox" id="flip"> 6弦を上に</label>
+      <label class="inl"><input type="checkbox" id="flip"> 低音弦を上に</label>
       <div class="sep"></div>
       <button id="demoArp">♪ アルペジオ試聴</button>
       <button id="demoScale">♪ スケール試聴</button>
@@ -136,19 +160,28 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
       <button id="posAdd" title="ポジションを1つ追加（今表示中の形をコピー）">＋ 追加</button>
       <button id="posDel" title="選択中のポジションを削除">－ 削除</button>
       <button id="editBlk">✎ フレットを編集</button>
+      <button id="posReset" title="ポジションを管理者が設定したデフォルトに戻します">↺ デフォルトに戻す</button>
+      <div class="sep"></div>
+      <label class="inl" title="ポジションは G のときの形で保存し、選んだルートに合わせて平行移動して表示します"><input type="checkbox" id="posFollow"> ルートに合わせて移動</label>
+    </div>
+    <div class="row" style="margin-bottom:6px">
+      <span class="tip">ポジションの定義：</span><b id="posSetLbl" style="color:var(--acc)"></b>
+      <button id="posOwn" title="今のコードタイプ専用のポジションを作ります（共通のポジションをコピーして始めます）"></button>
+      <button id="posCommon" title="このコードタイプ専用のポジションを削除して、共通のポジションを使います"></button>
+      <span class="tip" id="posSetTip"></span>
       <div class="sep"></div>
       <button id="shareBtn" title="ポジションと今の設定を、URLにまとめてコピーします">🔗 共有リンクをコピー</button>
       <span id="shareMsg" class="tip"></span>
     </div>
     <div class="row" style="margin-bottom:8px">
-      <span class="tip" title="今のコードのスケールで、6弦のスケール音から3音/弦で作る形">参考：3音/弦の自動ポジション</span>
+      <span class="tip" id="pos7Lbl" title="今のコードのスケールで、最低音弦のスケール音から作る形">参考：3音/弦の自動ポジション</span>
       <span id="pos7Btns" class="row" style="gap:4px"></span>
       <span class="tip" id="pos7Tip"></span>
     </div>
     <div id="blkEditor" class="desc hidden">
       <div style="margin-bottom:8px"><b id="editTitle" style="color:var(--acc)"></b></div>
       <div class="row" style="margin-bottom:10px">
-        <b>6弦一括</b>
+        <b>全弦一括</b>
         <input type="number" id="bulkFrom" min="0" style="width:58px"> 〜 <input type="number" id="bulkTo" min="0" style="width:58px"> f
         <button id="bulkApply">全弦に適用</button>
         <span class="tip">または 開始</span><input type="number" id="bulkStart" min="0" style="width:58px">
@@ -164,7 +197,39 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
       </div>
     </div>
     <div id="board"></div>
+    <div class="boardHint">← 指板は左右にスクロールできます →</div>
     <div class="legend" id="legend"></div>
+  </section>
+
+  <!-- ===== マスター管理（管理者のみ） ===== -->
+  <section class="card hidden" id="adminCard">
+    <h2>⚙ マスター管理：ポジションのデフォルト値</h2>
+    <p class="tip" style="margin-top:0">ここで作った内容が、<b>初めて使う人</b>・<b>まだポジションを編集していない人</b>・<b>「↺ デフォルトに戻す」を押した人</b>のポジションになります（各自が自分の端末で編集した設定は変わりません）。<br>
+      番号を押すと上の指板にプレビューします。空欄の弦は「使わない」扱いです。<br>
+      「書き出す」で <b>defaults.json</b> がダウンロードされます → GitHub の <b>defaults.json</b> をそれで上書きすると全員に反映されます。</p>
+    <div class="row" style="margin-bottom:8px">
+      <span class="tip">楽器：</span><b id="admInst" style="color:var(--acc)"></b><span class="tip">（上の「楽器」で切替。ギター・ベースのデフォルトはまとめて書き出されます）</span>
+    </div>
+    <div class="row" style="margin-bottom:8px">
+      <b>コードタイプ</b> <select id="admSet"></select>
+      <button id="admOwn"></button><button id="admDropOwn"></button>
+      <div class="sep"></div>
+      <button id="admFromMine" title="今のあなたのポジション（全コードタイプ）をデフォルトの表にコピーします">自分のポジションを取り込む</button>
+      <button id="admReload">今のデフォルト値に戻す</button>
+    </div>
+    <div class="row" id="admEdit" style="margin-bottom:8px">
+      <button id="admAdd">＋ ポジションを追加</button>
+      <span class="tip">このタイプの全ポジション一括：</span>
+      <select id="admShift"><option value="-1">1f 下げる</option><option value="1">1f 上げる</option></select>
+      <button id="admShiftBtn">実行</button>
+      <span class="tip">※フレットはルート＝G のときの位置で入力（ほかのキーでは自動で移動）</span>
+    </div>
+    <div style="overflow-x:auto"><table id="admTable" class="admT"></table></div>
+    <div class="row" style="margin-top:10px">
+      <button id="admSave" class="play big">⬇ defaults.json を書き出す</button>
+      <span id="admMsg" class="tip"></span>
+      <button id="admHide" style="margin-left:auto">この端末で管理ボタンを隠す</button>
+    </div>
   </section>
 
   <!-- ===== chord tone panel ===== -->
@@ -251,7 +316,15 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
 const LETTERS='CDEFGAB', LETTER_PC=[0,2,4,5,7,9,11];
 const ROOTS=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 const MMKEYS=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
-const TUN=[64,59,55,50,45,40]; // 1弦→6弦
+/* 楽器：tun = 1弦→最低音弦 の開放弦の音（MIDI） */
+const INSTS={
+  guitar:{name:'ギター',tun:[64,59,55,50,45,40],shape:'3音/弦'},
+  bass4:{name:'4弦ベース',tun:[43,38,33,28],shape:'4フレット'},
+  bass5:{name:'5弦ベース',tun:[43,38,33,28,23],shape:'4フレット'}};
+let TUN=INSTS.guitar.tun; // 今の楽器のチューニング（S.inst で切替）
+const NS=()=>TUN.length;  // 弦の数
+const isBass=()=>TUN!==INSTS.guitar.tun;
+const hear=m=>isBass()?m+12:m; // ベースは試聴音を1オクターブ上げて聞き取りやすく（楽譜の表記と同じ高さ）
 const INT={'1':[0,1],'b2':[1,2],'b9':[1,2],'2':[2,2],'9':[2,2],'#9':[3,2],'b3':[3,3],'3':[4,3],'4':[5,4],'11':[5,4],
   '#4':[6,4],'#11':[6,4],'b5':[6,5],'5':[7,5],'#5':[8,5],'b6':[8,6],'b13':[8,6],'6':[9,6],'13':[9,6],'bb7':[9,7],'b7':[10,7],'7':[11,7]};
 const Q={
@@ -300,20 +373,27 @@ const DEF={
  vol:{bass:0.85,piano:0.55,drums:0.55,click:0.5},
  cs:{prog:'vamp',root:'G',q:'maj7',bs:4,blk:0,bpc:2,layers:{tones:true,tens:false,scale:false,pass:false,appr:false,next:true,guide:false}},
  mm:{spec:'key',key:'C',root:'G',mode:1,prog:'vamp',bpc:2,arp:true,next:true},
- view:{label:'deg',win:true,width:5,flip:false,frets:17,posIdx:0,block:{name:'2〜6f',r:[[2,6],[2,6],[2,6],[2,6],[2,6],[2,6]]}},
+ inst:'guitar',  // 楽器：guitar / bass4 / bass5
+ instSets:{},    // 今使っていない楽器のポジション（楽器ごとに別々に保存）
+ posSets:null,   // コードタイプ別のポジション {common:[…], '7':[…], …}
+ posRoot:'G',    // 旧版の基準キー（移行用）
+ view:{label:'deg',win:true,width:5,flip:false,frets:17,posIdx:0,follow:true,block:{name:'2〜6f',r:[[2,6],[2,6],[2,6],[2,6],[2,6],[2,6]]}},
  positions:null, // [{name:メモ, r:[[from,to]×6]}]  番号 = 配列の順番+1
+ posDefault:'',  // 配られたデフォルト（JSON）。positions がこれと同じなら「未編集」
  blocks:[],      // 旧版の「保存したブロック」（起動時にポジションへ移行）
  checks:{}
 };
 /* ブロック = 弦ごとのフレット範囲 r[弦index 0=1弦] = [from,to]（-1 = その弦は使わない） */
-const rectBlock=(a,w)=>({name:`${a}〜${a+w-1}f`,r:Array.from({length:6},()=>[a,a+w-1])});
-function inBlock(s,f){const[a,b]=S.view.block.r[s];return a>=0&&f>=a&&f<=b;}
+function inBlock(s,f){const x=S.view.block.r[s];if(!x)return false;const[a,b]=x;return a>=0&&f>=a&&f<=b;}
 const sameR=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
 let editing=false;
 function merge(d,s){if(!s||typeof s!=='object')return d;for(const k in d){if(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))d[k]=merge(d[k],s[k]);else if(s[k]!==undefined)d[k]=s[k];}return d;}
+/* 保存：各自の端末のブラウザに保存（ログイン不要）。デフォルト値は同じフォルダの defaults.json から配る */
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
 let S=JSON.parse(JSON.stringify(DEF));
-try{const sv=JSON.parse(localStorage.getItem('adlibTrainer')||'null');if(sv){S=merge(S,sv);S.checks=sv.checks||{};}}catch(e){}
-const save=()=>{try{localStorage.setItem('adlibTrainer',JSON.stringify(S));}catch(e){}};
+{const sv=lsGet('adlibTrainer');if(sv){S=merge(S,sv);S.checks=sv.checks||{};S.instSets=sv.instSets||{};}}
+const save=()=>lsSet('adlibTrainer',{...S,positions:undefined}); // positions は posSets の参照なので保存しない
 
 /* ================= 進行 ================= */
 function cycleFrom(root){const p=pcOf(root);return Array.from({length:12},(_,i)=>ROOTS[(p+5*i)%12]);}
@@ -378,62 +458,130 @@ function scaleSteps(ch,tab=S.tab){
   if(tab==='mm'){const mode=Q[ch.q].mm||1;return MODES[mode-1].deg.map(t=>({semi:INT[t][0],tok:t}));}
   return Q[ch.q].scale.map(t=>({semi:INT[t][0],tok:t})).sort((a,b)=>a.semi-b.semi);
 }
-/* 3音/弦ポジション：k番目のスケール音を6弦の最初の音にする */
-function pos3nps(k,ch=curChord().ch,tab=S.tab){
-  const r=pcOf(ch.root),st=scaleSteps(ch,tab),semis=st.map(x=>x.semi);
+/* 参考の形：k番目のスケール音を最低音弦の最初の音にする
+   ギター＝3音/弦、ベース＝4フレット（1指1フレット）のボックス */
+function pos3nps(k,ch=curChord().ch,tab=S.tab,tun=TUN){
+  const r=pcOf(ch.root),st=scaleSteps(ch,tab),semis=st.map(x=>x.semi),n=tun.length,low=tun[n-1];
   const isSc=m=>semis.includes(((m-r)%12+12)%12);
-  const f0=((r+st[k].semi-40)%12+12)%12;
-  const build=f=>{let m=40+f;const out=Array(6);
-    for(let s=5;s>=0;s--){const fr=[];for(let c=0;c<3;c++){fr.push(m-TUN[s]);m++;while(!isSc(m))m++;}out[s]=[Math.min(...fr),Math.max(...fr)];}
+  const f0=((r+st[k].semi-low)%12+12)%12;
+  if(tun!==INSTS.guitar.tun){
+    const a=f0===0?0:f0;return{name:`${chordLabel(ch)} 4フレット（${fmtT(st[k].tok)}から）`,r:Array.from({length:n},()=>[a,a+3])};}
+  const build=f=>{let m=low+f;const out=Array(n);
+    for(let s=n-1;s>=0;s--){const fr=[];for(let c=0;c<3;c++){fr.push(m-tun[s]);m++;while(!isSc(m))m++;}out[s]=[Math.min(...fr),Math.max(...fr)];}
     return out;};
   let rg=build(f0);if(rg.some(([a])=>a<0))rg=build(f0+12);
   return{name:`${chordLabel(ch)} 3音/弦（${fmtT(st[k].tok)}から）`,r:rg};
 }
 /* ---- ポジション（番号付き・ユーザー定義） ---- */
 const clone=o=>JSON.parse(JSON.stringify(o));
-function initPositions(){
-  if(!Array.isArray(S.positions)||!S.positions.length){ // 初回：Gメジャーの3音/弦 7ポジション
-    S.positions=Array.from({length:7},(_,k)=>{const p=pos3nps(k,{root:'G',q:'maj7'},'cs');return{name:'Gメジャー 3音/弦',r:p.r};});
-    S.view.posIdx=0;
-  }
-  if(S.blocks&&S.blocks.length){S.blocks.forEach(b=>S.positions.push({name:b.name,r:b.r}));S.blocks=[];} // 旧版の保存分を移行
-  if(!(S.view.posIdx>=-1&&S.view.posIdx<S.positions.length))S.view.posIdx=0;
+/* ---- ポジションはコードタイプ別（○7, ○M7, ○m7 …）に定義 ----
+   S.posSets = { common:[…], '7':[…], 'maj7':[…] … }（フレットはルート=G のときの位置で保存）
+   専用の定義がないコードタイプは common（共通）を使う。S.positions は今使っている一覧への参照 */
+const REF_ROOT='G';
+const BUILTIN_POS=(inst=S.inst)=>{const I=INSTS[inst];return Array.from({length:7},(_,k)=>({name:'Gメジャー '+I.shape,r:pos3nps(k,{root:'G',q:'maj7'},'cs',I.tun).r}));};
+const BUILTIN_SETS=(inst=S.inst)=>({common:BUILTIN_POS(inst)});
+const qSym=q=>q==='common'?'共通':'○'+Q[q].sym;
+/* 今選んでいるコードタイプ（4度進行の再生中もコードごとには変えない＝ポジション固定） */
+function selQ(){
+  if(S.tab==='cs')return S.cs.prog==='251'?'maj7':S.cs.prog==='251m'?'mM7':S.cs.q;
+  return S.mm.prog==='251m'?'mM7':MODES[S.mm.mode-1].q;
+}
+const activeKey=()=>S.posSets&&S.posSets[selQ()]?selQ():'common';
+/* マスター（defaults.json）：{sets:{…}} 形式。旧形式 {positions:[…]}／配列 も受け付ける */
+const toSets=(d,n)=>{if(!d)return null;if(Array.isArray(d))d={positions:d};
+  const out=cleanSets(d.sets&&typeof d.sets==='object'?d.sets:{common:d.positions},n);
+  return out.common?out:null;};
+/* defaults.json の中身：ギター = {sets:{…}}、ベース = {"bass4":{sets:{…}}, "bass5":{sets:{…}}} */
+const parseMaster=d=>{if(!d)return null;const m={guitar:toSets(d,6)};
+  if(d.bass4)m.bass4=toSets(d.bass4,4);if(d.bass5)m.bass5=toSets(d.bass5,5);return m;};
+let MASTER=null; // {guitar:sets, bass4:sets, bass5:sets}
+const defaultSets=(inst=S.inst)=>clone(MASTER&&MASTER[inst]||BUILTIN_SETS(inst));
+/* 配られたデフォルトから一度も編集していないか（していなければ、マスター更新時に新しい値へ差し替える） */
+const isUntouched=()=>JSON.stringify(S.posSets)===S.posDefault||sameR(S.posSets,BUILTIN_SETS());
+function maybeApplyMaster(){const m=MASTER&&MASTER[S.inst];
+  if(m&&isUntouched()&&!sameR(S.posSets,m)){resetPositions();return true;}return false;}
+/* 楽器の切替：今の楽器のポジションは S.instSets にしまい、切替先のものを出す */
+function switchInst(inst){
+  if(!INSTS[inst]||inst===S.inst)return;
+  S.instSets[S.inst]={sets:S.posSets,def:S.posDefault,bassVol:S.vol.bass};
+  const st=S.instSets[inst];delete S.instSets[inst];
+  S.inst=inst;TUN=INSTS[inst].tun;editing=false;
+  S.posSets=st?st.sets:null;S.posDefault=st?st.def:'';S.positions=null;S.view.posIdx=0;
+  // ベースを練習するときは伴奏のベースを消す（スライダーで戻せます）
+  S.vol.bass=st&&st.bassVol!==undefined?st.bassVol:(inst==='guitar'?DEF.vol.bass:0);
+  initPositions();maybeApplyMaster();syncControls();
+}
+function resetPositions(){S.posSets=defaultSets();S.posDefault=JSON.stringify(S.posSets);S.positions=null;S.view.posIdx=0;linkPositions(true);}
+function setActiveList(list){S.posSets[activeKey()]=list;S.positions=list;}
+/* 今のコードタイプに合わせて使う一覧を切り替える */
+function linkPositions(force){
+  const l=S.posSets[activeKey()];if(!force&&S.positions===l)return;
+  S.positions=l;if(!(S.view.posIdx>=-1&&S.view.posIdx<l.length))S.view.posIdx=0;
   if(S.view.posIdx>=0)selectPos(S.view.posIdx,true);
 }
-function selectPos(i,quiet){S.view.posIdx=i;const p=S.positions[i];S.view.block={name:`ポジション${i+1}`+(p.name?`（${p.name}）`:''),r:clone(p.r),off:0};S.view.win=true;if(!quiet)update();}
-/* 編集操作の結果を選択中のポジションへ書き戻す */
-function commitBlock(){
-  const i=S.view.posIdx;if(i<0||!S.positions[i])return;
-  S.positions[i].r=clone(S.view.block.r);S.view.block.off=0;
-  S.view.block.name=`ポジション${i+1}`+(S.positions[i].name?`（${S.positions[i].name}）`:'');
+/* r を d（または d-12）だけ移動。0〜maxF に収まり、移動が小さい方を選ぶ */
+function fitShift(r,d,maxF){d=((d%12)+12)%12;if(!d)return 0;
+  const used=r.filter(([a])=>a>=0);if(!used.length)return d;
+  const lo=Math.min(...used.map(x=>x[0])),hi=Math.max(...used.map(x=>x[1])),fits=x=>lo+x>=0&&hi+x<=maxF;
+  return[d,d-12].filter(fits).sort((x,y)=>Math.abs(x)-Math.abs(y))[0]??(lo+d-12>=0?d-12:d);}
+function initPositions(){
+  if(!INSTS[S.inst])S.inst='guitar';TUN=INSTS[S.inst].tun;
+  if(S.posSets&&typeof S.posSets==='object')S.posSets=cleanSets(S.posSets); // 弦の数が合わないものは捨てる
+  if(!S.posSets||typeof S.posSets!=='object'||!Array.isArray(S.posSets.common)||!S.posSets.common.length){
+    if(Array.isArray(S.positions)&&S.positions.length){ // 旧版（1つの一覧＋基準キー）から移行 → 共通に
+      const pr=S.posRoot||REF_ROOT,d=pcOf(REF_ROOT)-pcOf(pr);
+      S.posSets={common:S.positions.map(p=>({name:p.name||'',r:shiftR(p.r,fitShift(p.r,d,S.view.frets))}))};
+    }else{resetPositions();}
+  }
+  if(S.blocks&&S.blocks.length){S.blocks.forEach(b=>S.posSets.common.push({name:b.name,r:b.r}));S.blocks=[];} // さらに古い版の保存分
+  S.positions=null;linkPositions(true);
 }
+/* ---- 移調：保存はルート=G の位置。選んだルートに合わせて平行移動して表示 ----
+   例：○7 のポジション → D7 を選ぶと G7 の形から 5f 下（または 7f 上）へ。指板に収まる方の、移動量が小さい方を使う */
+const selRoot=()=>S.tab==='cs'?S.cs.root:S.mm.prog==='251m'?mmKeyName():mmModeRoot();
+const shiftR=(r,d)=>r.map(([a,b])=>a<0?[a,b]:[a+d,b+d]);
+const posShift=r=>S.view.follow?fitShift(r,pcOf(selRoot())-pcOf(REF_ROOT),S.view.frets):0;
+const posTitle=(i,tr)=>(activeKey()!=='common'?qSym(activeKey())+' ':'')+`ポジション${i+1}`+(S.positions[i].name?`（${S.positions[i].name}）`:'')+(tr?` → ${fmt(selRoot())} ${tr>0?'+':''}${tr}f`:'');
+function selectPos(i,quiet){S.view.posIdx=i;const p=S.positions[i],tr=posShift(p.r);
+  S.view.block={name:posTitle(i,tr),r:shiftR(p.r,tr),off:0,tr};S.view.win=true;if(!quiet)update();}
+/* 編集操作の結果を選択中のポジションへ書き戻す（移調して表示中なら基準キーの位置に戻して保存） */
+function commitBlock(){
+  const i=S.view.posIdx;if(i<0||!S.positions[i])return;const BL=S.view.block,tr=BL.tr||0;
+  const back=d=>BL.r.map(([a,b])=>a<0?[-1,-1]:[a+d,b+d]); // -1（使わない弦）はそのまま
+  const used=BL.r.filter(([a])=>a>=0),lo=used.length?Math.min(...used.map(x=>x[0]))-tr:0,hi=used.length?Math.max(...used.map(x=>x[1]))-tr:0;
+  const r=back(lo<0?12-tr:(hi>S.view.frets&&lo>=12)?-12-tr:-tr);
+  S.positions[i].r=r;BL.off=0;BL.name=posTitle(i,tr);
+}
+/* コードタイプやルートが変わったら、使う一覧を切り替え／移調し直す */
+function retranspose(){linkPositions();const i=S.view.posIdx;if(i<0||!S.positions[i])return;
+  if(posShift(S.positions[i].r)!==(S.view.block.tr||0)||S.view.block.name!==posTitle(i,S.view.block.tr||0))selectPos(i,true);}
 
 /* ================= 指板描画 ================= */
 const W=1200,L0=58,RM=14,TOP=24,SG=32;
 function drawBoard(){
   const{ch,nx}=curChord();if(!ch)return;
-  const F=S.view.frets,FW=(W-L0-RM)/F,H=TOP+5*SG+44;
-  const fx=f=>L0+f*FW, nxp=f=>f===0?L0-26:L0+(f-.5)*FW, sy=s=>TOP+(S.view.flip?5-s:s)*SG;
+  const N=NS(),LS=N-1,F=S.view.frets,FW=(W-L0-RM)/F,H=TOP+LS*SG+44;
+  const fx=f=>L0+f*FW, nxp=f=>f===0?L0-26:L0+(f-.5)*FW, sy=s=>TOP+(S.view.flip?LS-s:s)*SG;
   const info=S.tab==='cs'?csInfo(ch,nx):mmInfo(ch).info, ghost=ghostInfo(ch,nx);
   const BR=S.view.block.r;
   const inCell=(s,f)=>!S.view.win||inBlock(s,f);
   const inWin=f=>BR.some(([a,b])=>f>=a&&f<=b);
   let h=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
   <defs><linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2a1e"/><stop offset="1" stop-color="#2a1d14"/></linearGradient></defs>
-  <rect x="${L0}" y="${TOP-14}" width="${W-L0-RM}" height="${5*SG+28}" rx="4" fill="url(#wood)"/>`;
+  <rect x="${L0}" y="${TOP-14}" width="${W-L0-RM}" height="${LS*SG+28}" rx="4" fill="url(#wood)"/>`;
   if(S.view.win||editing)BR.forEach(([a,b],s)=>{if(a<0||b<a)return;const x1=a===0?L0-48:fx(a-1),x2=b===0?L0-2:fx(Math.min(b,F));
     h+=`<rect x="${x1}" y="${sy(s)-SG/2+1}" width="${x2-x1}" height="${SG-2}" rx="5" fill="rgba(255,179,0,${editing?.2:.11})" stroke="#ffb300" stroke-width="${editing?2:1.5}" ${editing?'stroke-dasharray="5 3"':''}/>`;});
-  [3,5,7,9,15,17,19,21].filter(f=>f<=F).forEach(f=>h+=`<circle cx="${nxp(f)}" cy="${TOP+2.5*SG}" r="6" fill="#cbb89a" opacity=".55"/>`);
-  if(F>=12)[1.5,3.5].forEach(k=>h+=`<circle cx="${nxp(12)}" cy="${TOP+k*SG}" r="6" fill="#cbb89a" opacity=".55"/>`);
-  for(let f=0;f<=F;f++)h+=`<line x1="${fx(f)}" y1="${TOP-14}" x2="${fx(f)}" y2="${TOP+5*SG+14}" stroke="${f===0?'#e8e0d0':'#9e9e9e'}" stroke-width="${f===0?6:2}"/>`;
-  for(let s=0;s<6;s++)h+=`<line x1="${L0-40}" y1="${sy(s)}" x2="${W-RM}" y2="${sy(s)}" stroke="#d7ccc8" stroke-width="${0.8+s*0.45}" opacity=".85"/>`;
-  for(let f=0;f<=F;f++)h+=`<text x="${nxp(f)}" y="${TOP+5*SG+34}" fill="${inWin(f)&&S.view.win?'#ffb300':'#8a96a6'}" font-size="12" text-anchor="middle">${f}</text>`;
-  ['E','B','G','D','A','E'].forEach((n,s)=>h+=`<text x="10" y="${sy(s)+4}" fill="#8a96a6" font-size="11">${s+1}弦</text>`);
+  [3,5,7,9,15,17,19,21].filter(f=>f<=F).forEach(f=>h+=`<circle cx="${nxp(f)}" cy="${TOP+LS/2*SG}" r="6" fill="#cbb89a" opacity=".55"/>`);
+  if(F>=12)[LS*0.3,LS*0.7].forEach(k=>h+=`<circle cx="${nxp(12)}" cy="${TOP+k*SG}" r="6" fill="#cbb89a" opacity=".55"/>`);
+  for(let f=0;f<=F;f++)h+=`<line x1="${fx(f)}" y1="${TOP-14}" x2="${fx(f)}" y2="${TOP+LS*SG+14}" stroke="${f===0?'#e8e0d0':'#9e9e9e'}" stroke-width="${f===0?6:2}"/>`;
+  for(let s=0;s<N;s++)h+=`<line x1="${L0-40}" y1="${sy(s)}" x2="${W-RM}" y2="${sy(s)}" stroke="#d7ccc8" stroke-width="${isBass()?1.6+s*0.7:0.8+s*0.45}" opacity=".85"/>`;
+  for(let f=0;f<=F;f++)h+=`<text x="${nxp(f)}" y="${TOP+LS*SG+34}" fill="${inWin(f)&&S.view.win?'#ffb300':'#8a96a6'}" font-size="12" text-anchor="middle">${f}</text>`;
+  for(let s=0;s<N;s++)h+=`<text x="10" y="${sy(s)+4}" fill="#8a96a6" font-size="11">${s+1}弦</text>`;
   // ghost rings (次のコード)
-  for(let s=0;s<6;s++)for(let f=0;f<=F;f++){const pc=(TUN[s]+f)%12;if(ghost[pc]===undefined)continue;
+  for(let s=0;s<N;s++)for(let f=0;f<=F;f++){const pc=(TUN[s]+f)%12;if(ghost[pc]===undefined)continue;
     h+=`<circle cx="${nxp(f)}" cy="${sy(s)}" r="17" fill="none" stroke="${ROLE_COL[ghost[pc]]}" stroke-width="2.2" stroke-dasharray="4 3" opacity="${inCell(s,f)?.95:.2}"/>`;}
   // notes
-  for(let s=0;s<6;s++)for(let f=0;f<=F;f++){const m=TUN[s]+f,pc=m%12,it=info[pc];if(!it)continue;
+  for(let s=0;s<N;s++)for(let f=0;f<=F;f++){const m=TUN[s]+f,pc=m%12,it=info[pc];if(!it)continue;
     let op=inCell(s,f)?1:.16;if(it.dim)op*=.35;const x=nxp(f),y=sy(s),col=ROLE_COL[it.role];
     h+=`<g class="note" id="n${s}_${f}" opacity="${op}">`;
     if(it.appr)h+=`<circle cx="${x}" cy="${y}" r="16" fill="none" stroke="${ROLE_COL.appr}" stroke-width="2"/>`;
@@ -447,10 +595,15 @@ function drawBoard(){
     const fs=it.label.length>=3?9.5:it.label.length===2?11:12.5;
     h+=`<text x="${x}" y="${y+fs*0.36}" font-size="${fs}" font-weight="700" fill="${tc}" text-anchor="middle" pointer-events="none">${it.label}</text></g>`;}
   // click cells
-  for(let s=0;s<6;s++)for(let f=0;f<=F;f++){const x=f===0?L0-48:fx(f-1),w=f===0?46:FW;
+  for(let s=0;s<N;s++)for(let f=0;f<=F;f++){const x=f===0?L0-48:fx(f-1),w=f===0?46:FW;
     h+=`<rect x="${x}" y="${sy(s)-SG/2}" width="${w}" height="${SG}" fill="transparent" data-m="${TUN[s]+f}" data-id="${s}_${f}" style="cursor:pointer"/>`;}
   h+='</svg>';
-  $('#board').innerHTML=h;
+  const bw=$('#board');bw.innerHTML=h;
+  // スマホ（横スクロール時）：ポジションが変わったらその位置へ自動スクロール
+  if(bw.scrollWidth>bw.clientWidth+4){const k=JSON.stringify(BR)+F+S.view.win;
+    if(k!==bw._k){bw._k=k;const fs=BR.flatMap(([a,b])=>a<0?[]:[a,b]);
+      if(fs.length&&S.view.win){const mid=(Math.min(...fs)+Math.max(...fs))/2;
+        bw.scrollLeft=(L0+mid*FW)/W*bw.scrollWidth-bw.clientWidth/2;}}}
 }
 
 /* ================= オーディオ ================= */
@@ -588,13 +741,13 @@ function demo(kind){
   const{ch}=curChord(),r=pcOf(ch.root);let set;
   if(S.tab==='cs'){const q=Q[ch.q];set=new Set((kind==='arp'?q.tones:q.scale.concat(q.pass)).map(t=>(r+INT[t][0])%12));}
   else{const{info}=mmInfo(ch);set=new Set(Object.keys(info).filter(pc=>kind!=='arp'||info[pc].role!=='scale').map(Number));}
-  // ブロック内を6弦→1弦、各弦は低いフレットから。音高が上がる音だけを拾う
+  // ブロック内を最低音弦→1弦、各弦は低いフレットから。音高が上がる音だけを拾う
   const pos=new Map(),asc=[];
-  for(let s=5;s>=0;s--){const[a,b]=S.view.block.r[s];if(a<0)continue;
+  for(let s=NS()-1;s>=0;s--){const[a,b]=S.view.block.r[s];if(a<0)continue;
     for(let f=a;f<=Math.min(b,S.view.frets);f++){const m=TUN[s]+f;if(set.has(m%12)&&(!asc.length||m>asc[asc.length-1])){asc.push(m);pos.set(m,`${s}_${f}`);}}}
   if(!asc.length)return;
   const seq=asc.concat(asc.slice(0,-1).reverse());const step=spb()/2;let t=AC.currentTime+0.05;
-  seq.forEach((m,i)=>{const tt=t+i*step;pluck(m,tt,0.5);const id=pos.get(m);
+  seq.forEach((m,i)=>{const tt=t+i*step;pluck(hear(m),tt,0.5);const id=pos.get(m);
     demoTimers.push(setTimeout(()=>{document.querySelectorAll('.note.hit').forEach(n=>n.classList.remove('hit'));const el=document.getElementById('n'+id);if(el)el.classList.add('hit');},(tt-AC.currentTime)*1000));});
   demoTimers.push(setTimeout(()=>document.querySelectorAll('.note.hit').forEach(n=>n.classList.remove('hit')),(t+seq.length*step-AC.currentTime)*1000+200));
 }
@@ -640,8 +793,16 @@ function renderPanels(){
   const rng=r=>r.map(([a,b],s)=>`${s+1}弦 ${a<0?'なし':a+'〜'+b}`).join(' / ');
   $('#posBtns').innerHTML=S.positions.map((p,i)=>`<button data-pos="${i}" class="${i===PI?'on':''}" title="${p.name?p.name+'\n':''}${rng(p.r)}" style="min-width:34px;font-weight:700">${i+1}</button>`).join('');
   $('#posDel').disabled=PI<0||S.positions.length<=1;
+  $('#posFollow').checked=S.view.follow;
+  opts($('#instSel'),Object.entries(INSTS).map(([k,v])=>[k,v.name]),S.inst);
+  $('#pos7Lbl').textContent=`参考：${INSTS[S.inst].shape}の自動ポジション`;
+  {const q=selQ(),k=activeKey(),own=k!=='common',others=Object.keys(S.posSets).filter(x=>x!=='common').map(qSym);
+    $('#posSetLbl').textContent=own?`${qSym(q)} 専用`:`共通（${qSym(q)} 専用はまだありません）`;
+    $('#posOwn').textContent=`${qSym(q)} 専用のポジションを作る`;$('#posOwn').classList.toggle('hidden',own);
+    $('#posCommon').textContent=`${qSym(q)} 専用を削除して共通に戻す`;$('#posCommon').classList.toggle('hidden',!own);
+    $('#posSetTip').textContent=(others.length?`専用あり：${others.join(' ')}`:'')+'　※フレットはルートに合わせて自動で移動';}
   const{ch}=curChord(),st7=scaleSteps(ch);
-  $('#pos7Btns').innerHTML=st7.map((x,k)=>`<button data-p7="${k}" class="${PI<0&&sameR(BL.r,pos3nps(k).r)?'on':''}" title="6弦の ${fmtT(x.tok)} から3音/弦">${fmtT(x.tok)}</button>`).join('');
+  $('#pos7Btns').innerHTML=st7.map((x,k)=>`<button data-p7="${k}" class="${PI<0&&sameR(BL.r,pos3nps(k).r)?'on':''}" title="${NS()}弦の ${fmtT(x.tok)} から${INSTS[S.inst].shape}">${fmtT(x.tok)}</button>`).join('');
   $('#pos7Tip').textContent=editing&&PI>=0?`← 押すとポジション${PI+1}にこの形が入ります`:`（${chordLabel(ch)}のスケール・表示のみ）`;
   $('#editBlk').classList.toggle('on',editing);$('#blkEditor').classList.toggle('hidden',!editing);
   if(editing){
@@ -719,7 +880,7 @@ function refreshNow(){
   }
   drawBoard();
 }
-function update(){rebuild();save();renderPanels();refreshNow();}
+function update(){rebuild();retranspose();save();renderPanels();refreshNow();}
 
 /* --- イベント --- */
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;viewIdx=0;update();});
@@ -745,6 +906,13 @@ $('#winL').onclick=()=>moveWin(-1);$('#winR').onclick=()=>moveWin(1);
 /* 形を変えたあと：選択中のポジションがあればその定義に保存、なければ一時的な形として表示 */
 function afterEdit(){if(S.view.posIdx>=0)commitBlock();else{S.view.block.name='カスタム（未保存）';S.view.block.off=0;}update();}
 const clampF=x=>Math.max(0,Math.min(S.view.frets,x));
+$('#posFollow').onchange=e=>{S.view.follow=e.target.checked;if(S.view.posIdx>=0)selectPos(S.view.posIdx,true);update();};
+$('#instSel').onchange=e=>{if(playing)stop();switchInst(e.target.value);viewIdx=0;update();if(adminOpen())admOpen();};
+$('#posOwn').onclick=()=>{const q=selQ();if(q==='common'||S.posSets[q])return;
+  S.posSets[q]=clone(S.posSets.common);linkPositions(true);update();};
+$('#posCommon').onclick=()=>{const q=activeKey();if(q==='common')return;
+  if(!confirm(`${qSym(q)} 専用のポジション（${S.posSets[q].length}個）を削除して、共通のポジションを使いますか？`))return;
+  delete S.posSets[q];editing=false;linkPositions(true);update();};
 $('#posBtns').onclick=e=>{const b=e.target.closest('[data-pos]');if(b)selectPos(+b.dataset.pos);};
 $('#posAdd').onclick=()=>{ // 今表示中の形をコピーして末尾に追加
   S.positions.push({name:'',r:clone(S.view.block.r)});selectPos(S.positions.length-1,true);editing=true;update();};
@@ -761,9 +929,9 @@ $('#blkDone').onclick=()=>{editing=false;update();};
 $('#blkName').oninput=e=>{const i=S.view.posIdx;if(i<0)return;S.positions[i].name=e.target.value.slice(0,40);commitBlock();$('#winStartVal').textContent=blkTitle(S.view.block);save();
   $('#posBtns').querySelectorAll('button')[i].title=S.positions[i].name;};
 $('#bulkApply').onclick=()=>{let a=parseInt($('#bulkFrom').value),b=parseInt($('#bulkTo').value);if(isNaN(a)||isNaN(b))return alert('開始と終了のフレットを入れてください');
-  a=clampF(a);b=clampF(b);S.view.block.r=Array.from({length:6},()=>[Math.min(a,b),Math.max(a,b)]);afterEdit();};
+  a=clampF(a);b=clampF(b);S.view.block.r=Array.from({length:NS()},()=>[Math.min(a,b),Math.max(a,b)]);afterEdit();};
 $('#bulkApply2').onclick=()=>{const a=parseInt($('#bulkStart').value),w=+$('#bulkW').value;if(isNaN(a))return alert('開始フレットを入れてください');
-  S.view.block.r=Array.from({length:6},()=>[clampF(a),clampF(a+w-1)]);afterEdit();};
+  S.view.block.r=Array.from({length:NS()},()=>[clampF(a),clampF(a+w-1)]);afterEdit();};
 $('#blkRows').onchange=e=>{const el=e.target;if(el.dataset.s===undefined)return;const s=+el.dataset.s;
   const ins=document.querySelectorAll(`#blkRows input[data-s="${s}"]`);let a=parseInt(ins[0].value),b=parseInt(ins[1].value);
   if(isNaN(a)&&isNaN(b))S.view.block.r[s]=[-1,-1];
@@ -775,7 +943,7 @@ function editCell(s,f){let[a,b]=S.view.block.r[s];
   S.view.block.r[s]=[a,b];afterEdit();}
 $('#demoArp').onclick=()=>demo('arp');$('#demoScale').onclick=()=>demo('scale');
 $('#board').onclick=e=>{const r=e.target.closest('[data-m]');if(!r)return;initAudio();
-  if(editing){const[s,f]=r.dataset.id.split('_').map(Number);editCell(s,f);}pluck(+r.dataset.m,AC.currentTime+0.01,0.9);
+  if(editing){const[s,f]=r.dataset.id.split('_').map(Number);editCell(s,f);}pluck(hear(+r.dataset.m),AC.currentTime+0.01,0.9);
   const el=document.getElementById('n'+r.dataset.id);if(el){el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),250);}};
 $('#chips').onclick=e=>{const c=e.target.closest('[data-ci]');if(c&&!playing){viewIdx=+c.dataset.ci;refreshNow();renderPanels();}};
 $('#steps').onclick=e=>{const b=e.target.closest('[data-step]');if(b)applyStep(+b.dataset.step);};
@@ -811,32 +979,49 @@ document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].include
 const b64e=s=>{const by=new TextEncoder().encode(s);let bin='';by.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
 const b64d=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');const bin=atob(s);return new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)));};
 function makeShareURL(){
-  const data={v:2,positions:S.positions,posIdx:S.view.posIdx,block:S.view.block,
+  const data={v:3,inst:S.inst,sets:S.posSets,posIdx:S.view.posIdx,
     settings:{tab:S.tab,step:S.step,bpm:S.bpm,swing:S.swing,cs:S.cs,mm:S.mm,view:{label:S.view.label,flip:S.view.flip,width:S.view.width,win:S.view.win}}};
   return location.href.split('#')[0]+'#share='+b64e(JSON.stringify(data));
 }
 $('#shareBtn').onclick=async()=>{
   const url=makeShareURL(),msg=$('#shareMsg');
-  try{await navigator.clipboard.writeText(url);msg.textContent=`コピーしました（ポジション${S.positions.length}個＋今の設定）`;}
+  try{await navigator.clipboard.writeText(url);msg.textContent=`コピーしました（ポジション：${Object.keys(S.posSets).map(qSym).join('・')}＋今の設定）`;}
   catch(e){prompt('このリンクをコピーして送ってください',url);msg.textContent='';}
   setTimeout(()=>msg.textContent='',4000);
 };
-function importShare(){
-  const m=location.hash.match(/^#share=(.+)$/);if(!m)return;
+function parseShare(){
+  const m=location.hash.match(/^#share=(.+)$/);if(!m)return null;
   history.replaceState(null,'',location.href.split('#')[0]); // 再読み込みで二重に取り込まないよう消す
-  let d;try{d=JSON.parse(b64d(m[1]));}catch(e){alert('共有リンクを読み取れませんでした（リンクが途中で切れている可能性があります）。');return;}
-  const valid=b=>b&&typeof b.name==='string'&&Array.isArray(b.r)&&b.r.length===6&&b.r.every(x=>Array.isArray(x)&&x.length===2&&x.every(Number.isInteger));
-  // v2 = positions / v1（旧版）= blocks
-  const pos=(Array.isArray(d.positions)?d.positions:Array.isArray(d.blocks)?d.blocks:[]).map(p=>p&&({name:typeof p.name==='string'?p.name:'',r:p.r})).filter(valid)
+  try{return JSON.parse(b64d(m[1]));}catch(e){alert('共有リンクを読み取れませんでした（リンクが途中で切れている可能性があります）。');return null;}
+}
+let shareData=parseShare();
+/* 共有リンクの取り込みは、ログイン状態が決まって設定を読み込んだ後に行う（クラウドの値で上書きされないように） */
+function consumeShare(){if(!shareData)return;const d=shareData;shareData=null;applyShare(d);
+  linkPositions(true);syncControls();update();}
+const validPos=(b,n=NS())=>b&&typeof b.name==='string'&&Array.isArray(b.r)&&b.r.length===n&&b.r.every(x=>Array.isArray(x)&&x.length===2&&x.every(Number.isInteger));
+const cleanPos=(list,n=NS())=>(Array.isArray(list)?list:[]).map(p=>p&&({name:typeof p.name==='string'?p.name:'',r:p.r})).filter(p=>validPos(p,n))
     .map(p=>({name:p.name.slice(0,40),r:p.r.map(([a,c])=>a<0?[-1,-1]:[Math.max(0,Math.min(24,a)),Math.max(0,Math.min(24,c))])}));
-  const msg=`共有リンクを開きました。\n\n・ポジション ${pos.length}個\n・練習の設定（進行・コード・テンポなど）\n\n読み込みますか？`;
+/* {common:[…], '7':[…]…} を検証して整える（不正なものは捨てる） */
+function cleanSets(src,n=NS()){const out={};if(!src||typeof src!=='object')return out;
+  for(const k in src){if(k!=='common'&&!Q[k])continue;const l=cleanPos(src[k],n);if(l.length)out[k]=l;}return out;}
+function applyShare(d){
+  // v3 = sets（コードタイプ別） / v2 = positions（基準キー posRoot） / v1 = blocks
+  let sets;
+  const di=INSTS[d.inst]?d.inst:'guitar'; // 共有された楽器に切り替えてから読む
+  if(di!==S.inst){if(!confirm(`この共有リンクは「${INSTS[di].name}」用です。楽器を${INSTS[di].name}に切り替えて読み込みますか？`))return;switchInst(di);}
+  if(d.sets)sets=cleanSets(d.sets);
+  else{const pos=cleanPos(Array.isArray(d.positions)?d.positions:d.blocks),dd=pcOf(REF_ROOT)-pcOf(ROOTS.includes(d.posRoot)?d.posRoot:REF_ROOT);
+    sets=pos.length?{common:pos.map(p=>({name:p.name,r:shiftR(p.r,fitShift(p.r,dd,S.view.frets))}))}:{};}
+  const keys=Object.keys(sets),n=keys.reduce((a,k)=>a+sets[k].length,0);
+  const msg=`共有リンクを開きました。\n\n・ポジション ${n}個（${keys.map(qSym).join('・')||'なし'}）\n・練習の設定（進行・コード・テンポなど）\n\n読み込みますか？`;
   if(!confirm(msg))return;
-  if(pos.length){
-    if(confirm(`ポジションの読み込み方を選んでください。\n\nOK：今のポジション（${S.positions.length}個）を共有されたもの（${pos.length}個）に置き換える\nキャンセル：今のポジションの後ろに追加する（${S.positions.length+1}番〜）`))S.positions=pos;
-    else S.positions=S.positions.concat(pos);
+  if(n){
+    if(confirm(`ポジションの読み込み方を選んでください。\n\nOK：今のポジションを共有されたものに置き換える\nキャンセル：今のポジションの後ろに追加する（コードタイプごと）`)){
+      if(!sets.common)sets.common=S.posSets.common;S.posSets=sets;
+      S.view.posIdx=Number.isInteger(d.posIdx)&&d.posIdx>=-1?d.posIdx:0;}
+    else{for(const k of keys)S.posSets[k]=(S.posSets[k]||(k==='common'?[]:clone(S.posSets.common))).concat(sets[k]);}
+    S.positions=null;
   }
-  if(Number.isInteger(d.posIdx)&&d.posIdx>=0&&S.positions[d.posIdx]&&pos.length&&S.positions===pos)S.view.posIdx=d.posIdx;
-  else if(pos.length)S.view.posIdx=S.positions.length-pos.length;
   const st=d.settings||{};
   if(st.cs)S.cs=merge(JSON.parse(JSON.stringify(DEF.cs)),st.cs);
   if(st.mm)S.mm=merge(JSON.parse(JSON.stringify(DEF.mm)),st.mm);
@@ -849,14 +1034,119 @@ function importShare(){
   if(!MMKEYS.includes(S.mm.key))S.mm.key='C';if(!ROOTS.includes(S.mm.root))S.mm.root='G';
 }
 
+/* ================= 設定の反映・デフォルト ================= */
+function syncControls(){
+  $('#bpm').value=S.bpm;$('#bpmVal').textContent=S.bpm;$('#swing').value=S.swing;$('#countIn').checked=S.countIn;$('#click').value=S.click;
+  document.querySelectorAll('.vol').forEach(el=>{el.value=S.vol[el.dataset.k];if(typeof bus!=='undefined'&&bus[el.dataset.k])bus[el.dataset.k].gain.value=+el.value;});
+}
+/* 保存データ一式を読み込んで画面に反映 */
+function applyState(sv){
+  S=merge(clone(DEF),sv||{});S.checks=(sv&&sv.checks)||{};S.instSets=(sv&&sv.instSets)||{};
+  S.tab='cs';if(!S.cs.prog.startsWith('251'))S.cs.q='maj7'; // 開いた瞬間は M7
+  editing=false;viewIdx=0;initPositions();syncControls();update();
+}
+/* デフォルト（マスター）は、index.html と同じ場所の defaults.json から読む。
+   まだ自分でポジションを編集していない人は、新しいデフォルトに自動で切り替わる */
+async function loadMaster(){
+  try{const res=await fetch('defaults.json?'+Date.now(),{cache:'no-store'});if(!res.ok)return;
+    const raw=await res.json(),m=parseMaster(raw);if(!m)return;
+    MASTER=m;lsSet('adlibMasterRaw',raw);
+    if(maybeApplyMaster())update();
+  }catch(e){/* ファイル直接起動やオフライン時は前回の値／組み込みの値を使う */}
+}
+$('#posReset').onclick=()=>{const ds=defaultSets();
+  if(!confirm(`ポジションをすべてデフォルト（${Object.keys(ds).map(qSym).join('・')}）に戻しますか？\n今のポジション（${Object.keys(S.posSets).map(qSym).join('・')}）は消えます。`))return;
+  editing=false;resetPositions();update();};
+
+/* ================= マスター管理（管理者だけが表示・保存できる） ================= */
+let admAll={},admSets={common:[]},admKey='common',adm=[]; // admAll = 楽器ごとの編集中のデフォルト
+const adminOpen=()=>!$('#adminCard').classList.contains('hidden');
+function admOpen(){if(!admAll[S.inst])admAll[S.inst]=defaultSets();admSets=admAll[S.inst];
+  admKey=admSets[selQ()]?selQ():'common';admRender();}
+function admRender(){
+  $('#admInst').textContent=INSTS[S.inst].name;
+  const defd=Object.keys(admSets);
+  opts($('#admSet'),['common',...Object.keys(Q)].map(k=>[k,qSym(k)+(defd.includes(k)?(k==='common'?'':'（専用あり）'):'（共通を使用）')]),admKey);
+  adm=admSets[admKey];
+  $('#admOwn').classList.toggle('hidden',!!adm);$('#admDropOwn').classList.toggle('hidden',!adm||admKey==='common');
+  $('#admOwn').textContent=`${qSym(admKey)} 専用を作る（共通をコピー）`;$('#admDropOwn').textContent=`${qSym(admKey)} 専用を削除`;
+  $('#admEdit').classList.toggle('hidden',!adm);
+  if(!adm){$('#admTable').innerHTML=`<tr><td class="tip" style="text-align:left">${qSym(admKey)} は共通のポジションを使います。専用にしたいときは「専用を作る」を押してください。</td></tr>`;return;}
+  let h='<tr><th>No.</th><th>メモ</th>'+Array.from({length:NS()},(_,s)=>`<th>${s+1}弦</th>`).join('')+'<th>全弦一括（開始・幅）</th><th></th></tr>';
+  adm.forEach((p,i)=>{
+    h+=`<tr><td><button data-prev="${i}" title="指板にプレビュー">${i+1}</button></td><td><input type="text" data-name="${i}" value="${p.name.replace(/"/g,'&quot;')}" maxlength="40"></td>`;
+    p.r.forEach(([a,b],s)=>h+=`<td><input type="number" min="0" max="24" data-i="${i}" data-s="${s}" data-e="0" value="${a<0?'':a}">-<input type="number" min="0" max="24" data-i="${i}" data-s="${s}" data-e="1" value="${a<0?'':b}"></td>`);
+    const lo=Math.min(...p.r.filter(x=>x[0]>=0).map(x=>x[0]));
+    h+=`<td><input type="number" min="0" max="24" id="admSt${i}" value="${isFinite(lo)?lo:''}"><select id="admW${i}">${[3,4,5,6,7].map(w=>`<option${w===5?' selected':''}>${w}</option>`).join('')}</select><button data-bulk="${i}">適用</button></td>`;
+    h+=`<td><button data-up="${i}" ${i?'':'disabled'}>↑</button><button data-dn="${i}" ${i<adm.length-1?'':'disabled'}>↓</button><button data-del="${i}" ${adm.length>1?'':'disabled'}>削除</button></td></tr>`;});
+  $('#admTable').innerHTML=h;
+}
+/* プレビューは今選んでいるルートに合わせて移動して表示 */
+function admPreview(i){const p=adm&&adm[i];if(!p)return;const tr=posShift(p.r);S.view.posIdx=-1;
+  S.view.block={name:`デフォルト ${qSym(admKey)} ${i+1}（プレビュー${tr?` → ${fmt(selRoot())}`:''}）`,r:shiftR(p.r,tr),off:0,tr};S.view.win=true;editing=false;update();}
+const admDirty=()=>{$('#admMsg').textContent='未書き出しの変更があります';};
+$('#adminBtn').onclick=()=>{const c=$('#adminCard');c.classList.toggle('hidden');if(!c.classList.contains('hidden')){admOpen();$('#admMsg').textContent='';c.scrollIntoView({behavior:'smooth'});}};
+$('#admSet').onchange=e=>{admKey=e.target.value;admRender();};
+$('#admOwn').onclick=()=>{admSets[admKey]=clone(admSets.common);admRender();admDirty();};
+$('#admDropOwn').onclick=()=>{if(admKey==='common'||!confirm(`${qSym(admKey)} 専用のデフォルトを削除しますか？（共通を使うようになります）`))return;delete admSets[admKey];admRender();admDirty();};
+$('#admTable').onchange=e=>{const el=e.target;
+  if(el.dataset.name!==undefined){adm[+el.dataset.name].name=el.value.slice(0,40);admDirty();return;}
+  if(el.dataset.s===undefined)return;const i=+el.dataset.i,s=+el.dataset.s;
+  const ins=$('#admTable').querySelectorAll(`input[data-i="${i}"][data-s="${s}"]`);let a=parseInt(ins[0].value),b=parseInt(ins[1].value);
+  if(isNaN(a)&&isNaN(b))adm[i].r[s]=[-1,-1];
+  else{if(isNaN(a))a=b;if(isNaN(b))b=a;a=Math.max(0,Math.min(24,a));b=Math.max(0,Math.min(24,b));adm[i].r[s]=[Math.min(a,b),Math.max(a,b)];}
+  admRender();admPreview(i);admDirty();};
+$('#admTable').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.prev!==undefined)return admPreview(+d.prev);
+  if(d.bulk!==undefined){const i=+d.bulk,a=parseInt($('#admSt'+i).value),w=+$('#admW'+i).value;if(isNaN(a))return alert('開始フレットを入れてください');
+    adm[i].r=Array.from({length:NS()},()=>[Math.max(0,a),Math.min(24,a+w-1)]);admRender();admPreview(i);admDirty();return;}
+  if(d.up!==undefined){const i=+d.up;[adm[i-1],adm[i]]=[adm[i],adm[i-1]];}
+  if(d.dn!==undefined){const i=+d.dn;[adm[i+1],adm[i]]=[adm[i],adm[i+1]];}
+  if(d.del!==undefined){if(!confirm(`デフォルトのポジション${+d.del+1}を削除しますか？`))return;adm.splice(+d.del,1);}
+  admRender();admDirty();};
+$('#admAdd').onclick=()=>{if(!adm)return;adm.push({name:'',r:clone(adm.length?adm[adm.length-1].r:Array.from({length:NS()},()=>[5,8]))});admRender();admPreview(adm.length-1);admDirty();};
+$('#admFromMine').onclick=()=>{if(!confirm(`デフォルトを、今のあなたのポジション（${Object.keys(S.posSets).map(qSym).join('・')}）で置き換えますか？（まだ書き出しはされません）`))return;
+  admSets=admAll[S.inst]=clone(S.posSets);if(!admSets[admKey])admKey='common';admRender();admDirty();};
+$('#admReload').onclick=()=>{admSets=admAll[S.inst]=defaultSets();if(!admSets[admKey])admKey='common';admRender();$('#admMsg').textContent='今のデフォルト値に戻しました';};
+$('#admShiftBtn').onclick=()=>{if(!adm)return;const d=+$('#admShift').value;
+  if(adm.some(p=>p.r.some(([a,b])=>a>=0&&(a+d<0||b+d>24))))return alert('0〜24フレットの範囲を超えるため移動できません');
+  adm.forEach(p=>p.r=p.r.map(([a,b])=>a<0?[a,b]:[a+d,b+d]));admRender();admDirty();};
+/* 保存 = defaults.json を書き出す（GitHub の defaults.json をこれで上書きすると全員に反映） */
+$('#admSave').onclick=()=>{
+  // 楽器ごとに：編集中のもの → なければ今のデフォルト（ベースはデフォルトがなければ書き出さない）
+  const all={};
+  for(const inst of Object.keys(INSTS)){const n=INSTS[inst].tun.length;
+    const src=admAll[inst]||(MASTER&&MASTER[inst])||(inst==='guitar'?BUILTIN_SETS('guitar'):null);if(!src)continue;
+    const sets=cleanSets(src,n);
+    if(!sets.common)return alert(`${INSTS[inst].name}：共通のポジションが1つもありません`);
+    for(const k in src)if(!sets[k])return alert(`${INSTS[inst].name}：${qSym(k)} のポジションが空です（専用を削除するか、1つ以上入れてください）`);
+    all[inst]=sets;}
+  const block=(sets,ind)=>'{\n'+ind+' "sets": {\n'+Object.keys(sets).map(k=>`${ind}  "${k}": [\n`+sets[k].map(p=>`${ind}   ${JSON.stringify(p)}`).join(',\n')+`\n${ind}  ]`).join(',\n')+`\n${ind} }\n${ind}}`;
+  // ギターは一番外側の "sets"、ベースは "bass4" / "bass5" の中に入れる（古い版とも互換）
+  let txt=block(all.guitar,'').slice(0,-2);
+  for(const inst of ['bass4','bass5'])if(all[inst])txt+=`,\n "${inst}": `+block(all[inst],' ');
+  txt+='\n}\n';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download='defaults.json';
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
+  const raw=JSON.parse(txt);MASTER=parseMaster(raw);lsSet('adlibMasterRaw',raw); // この端末ではすぐに新しいデフォルトとして使う
+  $('#admMsg').innerHTML='✔ <b>defaults.json</b> を書き出しました。GitHub の <b>defaults.json</b> をこのファイルで上書きすると、全員のデフォルトに反映されます。';
+};
+/* 管理画面は URL の末尾に #admin を付けて開いたときだけ表示（以後この端末では表示し続ける） */
+const adminHash=/^#admin$/.test(location.hash);
+if(adminHash){lsSet('adlibAdmin',true);history.replaceState(null,'',location.href.split('#')[0]);}
+const isAdmin=adminHash||!!lsGet('adlibAdmin');
+$('#adminBtn').classList.toggle('hidden',!isAdmin);
+$('#admHide').onclick=()=>{if(!confirm('この端末で「⚙ マスター管理」ボタンを非表示にしますか？（URLの末尾に #admin を付けて開けば再表示できます）'))return;
+  lsSet('adlibAdmin',false);$('#adminBtn').classList.add('hidden');$('#adminCard').classList.add('hidden');};
+
 /* --- 初期化 --- */
+MASTER=parseMaster(lsGet('adlibMasterRaw')); // 前回取得したデフォルト（オフライン用）
 S.tab='cs';if(!S.cs.prog.startsWith('251'))S.cs.q='maj7'; // 開いた瞬間は M7
 initPositions();
-importShare();
-if(S.view.posIdx>=0&&S.positions[S.view.posIdx])selectPos(S.view.posIdx,true);
-$('#bpm').value=S.bpm;$('#bpmVal').textContent=S.bpm;$('#swing').value=S.swing;$('#countIn').checked=S.countIn;$('#click').value=S.click;
-document.querySelectorAll('.vol').forEach(el=>el.value=S.vol[el.dataset.k]);
+syncControls();
 update();
+consumeShare();
+loadMaster();
 </script>
 </body>
 </html>
