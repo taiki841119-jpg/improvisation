@@ -108,6 +108,12 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
       </div>
       <div id="beats"><div class="beat"></div><div class="beat"></div><div class="beat"></div><div class="beat"></div></div>
     </div>
+    <div class="row" id="topPick" style="margin-top:10px;gap:6px">
+      <span class="tip" id="topRootLbl">ルート</span>
+      <select id="topRoot"></select>
+      <span class="tip" id="topQLbl" style="margin-left:6px">コード</span>
+      <span id="topQ" class="row" style="gap:4px"></span>
+    </div>
     <div id="info"></div>
   </section>
 
@@ -125,29 +131,36 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
       <button id="demoScale">♪ スケール試聴</button>
     </div>
     <div class="row" style="margin-bottom:6px">
-      <span class="tip" title="今のコードのスケールで、6弦のスケール音から3音/弦で作るポジション">7ポジション（3音/弦）:</span>
-      <span id="pos7Btns" class="row" style="gap:4px"></span>
-      <div class="sep"></div>
-      <span class="tip">フレット枠:</span>
+      <span class="tip"><b style="color:var(--text)">ポジション</b>:</span>
       <span id="posBtns" class="row" style="gap:4px"></span>
-      <label class="inl">幅 <select id="winW"><option>4</option><option>5</option><option>6</option><option>7</option></select></label>
+      <button id="posAdd" title="ポジションを1つ追加（今表示中の形をコピー）">＋ 追加</button>
+      <button id="posDel" title="選択中のポジションを削除">－ 削除</button>
+      <button id="editBlk">✎ フレットを編集</button>
       <div class="sep"></div>
-      <button id="editBlk">✎ ブロックを編集</button>
-    </div>
-    <div class="row" style="margin-bottom:8px">
-      <span class="tip">保存したブロック:</span>
-      <span id="savedBlks" class="row" style="gap:4px"></span>
-      <div class="sep"></div>
-      <button id="shareBtn" title="保存したブロックと今の設定を、URLにまとめてコピーします">🔗 共有リンクをコピー</button>
+      <button id="shareBtn" title="ポジションと今の設定を、URLにまとめてコピーします">🔗 共有リンクをコピー</button>
       <span id="shareMsg" class="tip"></span>
     </div>
+    <div class="row" style="margin-bottom:8px">
+      <span class="tip" title="今のコードのスケールで、6弦のスケール音から3音/弦で作る形">参考：3音/弦の自動ポジション</span>
+      <span id="pos7Btns" class="row" style="gap:4px"></span>
+      <span class="tip" id="pos7Tip"></span>
+    </div>
     <div id="blkEditor" class="desc hidden">
-      <div class="tip" style="margin-bottom:6px">弦ごとにフレット範囲を指定します。編集中は<b>指板の範囲外をクリックすると広がり、範囲の端のマスをクリックすると狭まります</b>。「なし」にした弦はブロックに含まれません。</div>
+      <div style="margin-bottom:8px"><b id="editTitle" style="color:var(--acc)"></b></div>
+      <div class="row" style="margin-bottom:10px">
+        <b>6弦一括</b>
+        <input type="number" id="bulkFrom" min="0" style="width:58px"> 〜 <input type="number" id="bulkTo" min="0" style="width:58px"> f
+        <button id="bulkApply">全弦に適用</button>
+        <span class="tip">または 開始</span><input type="number" id="bulkStart" min="0" style="width:58px">
+        <span class="tip">幅</span><select id="bulkW"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option></select>
+        <button id="bulkApply2">全弦に適用</button>
+      </div>
+      <div class="tip" style="margin-bottom:6px">弦ごとの範囲（指板を直接クリックしても編集できます：<b>範囲外をクリック→広がる／範囲の端のマスをクリック→狭まる</b>。「なし」の弦は使いません。上の「3音/弦の自動ポジション」を押すと、その形をこのポジションに入れられます）</div>
       <div id="blkRows" style="display:grid;grid-template-columns:repeat(6,auto);gap:6px 14px;justify-content:start"></div>
       <div class="row" style="margin-top:10px">
-        <label class="inl">名前 <input id="blkName" type="text" placeholder="例: Gミクソ Pos3" style="background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;width:180px"></label>
-        <button id="blkSave">💾 保存（同名は上書き）</button>
+        <label class="inl">メモ <input id="blkName" type="text" placeholder="例: Gメジャー 3音/弦" style="background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;width:200px"></label>
         <button id="blkDone">編集を終了</button>
+        <span class="tip">変更はすぐに保存されます</span>
       </div>
     </div>
     <div id="board"></div>
@@ -285,10 +298,11 @@ const chordLabel=c=>fmt(c.root)+Q[c.q].sym;
 const DEF={
  tab:'cs', step:1, bpm:120, swing:0.64, countIn:true, click:'off',
  vol:{bass:0.85,piano:0.55,drums:0.55,click:0.5},
- cs:{prog:'vamp',root:'G',q:'7',bs:4,blk:0,bpc:2,layers:{tones:true,tens:false,scale:false,pass:false,appr:false,next:true,guide:false}},
+ cs:{prog:'vamp',root:'G',q:'maj7',bs:4,blk:0,bpc:2,layers:{tones:true,tens:false,scale:false,pass:false,appr:false,next:true,guide:false}},
  mm:{spec:'key',key:'C',root:'G',mode:1,prog:'vamp',bpc:2,arp:true,next:true},
- view:{label:'deg',win:true,width:5,flip:false,frets:17,block:{name:'2〜6f',r:[[2,6],[2,6],[2,6],[2,6],[2,6],[2,6]]}},
- blocks:[],
+ view:{label:'deg',win:true,width:5,flip:false,frets:17,posIdx:0,block:{name:'2〜6f',r:[[2,6],[2,6],[2,6],[2,6],[2,6],[2,6]]}},
+ positions:null, // [{name:メモ, r:[[from,to]×6]}]  番号 = 配列の順番+1
+ blocks:[],      // 旧版の「保存したブロック」（起動時にポジションへ移行）
  checks:{}
 };
 /* ブロック = 弦ごとのフレット範囲 r[弦index 0=1弦] = [from,to]（-1 = その弦は使わない） */
@@ -360,20 +374,38 @@ function ghostInfo(ch,nx){
 }
 function displayRoot(){const{ch}=curChord();return pcOf(ch.root);}
 /* 今のコードのスケール（ルートからの半音と度数ラベル、昇順） */
-function scaleSteps(ch){
-  if(S.tab==='mm'){const mode=Q[ch.q].mm||1;return MODES[mode-1].deg.map(t=>({semi:INT[t][0],tok:t}));}
+function scaleSteps(ch,tab=S.tab){
+  if(tab==='mm'){const mode=Q[ch.q].mm||1;return MODES[mode-1].deg.map(t=>({semi:INT[t][0],tok:t}));}
   return Q[ch.q].scale.map(t=>({semi:INT[t][0],tok:t})).sort((a,b)=>a.semi-b.semi);
 }
 /* 3音/弦ポジション：k番目のスケール音を6弦の最初の音にする */
-function pos3nps(k){
-  const{ch}=curChord(),r=pcOf(ch.root),st=scaleSteps(ch),semis=st.map(x=>x.semi);
+function pos3nps(k,ch=curChord().ch,tab=S.tab){
+  const r=pcOf(ch.root),st=scaleSteps(ch,tab),semis=st.map(x=>x.semi);
   const isSc=m=>semis.includes(((m-r)%12+12)%12);
   const f0=((r+st[k].semi-40)%12+12)%12;
   const build=f=>{let m=40+f;const out=Array(6);
     for(let s=5;s>=0;s--){const fr=[];for(let c=0;c<3;c++){fr.push(m-TUN[s]);m++;while(!isSc(m))m++;}out[s]=[Math.min(...fr),Math.max(...fr)];}
     return out;};
   let rg=build(f0);if(rg.some(([a])=>a<0))rg=build(f0+12);
-  return{name:`${chordLabel(ch)} Pos${k+1}（${fmtT(st[k].tok)}から）`,r:rg};
+  return{name:`${chordLabel(ch)} 3音/弦（${fmtT(st[k].tok)}から）`,r:rg};
+}
+/* ---- ポジション（番号付き・ユーザー定義） ---- */
+const clone=o=>JSON.parse(JSON.stringify(o));
+function initPositions(){
+  if(!Array.isArray(S.positions)||!S.positions.length){ // 初回：Gメジャーの3音/弦 7ポジション
+    S.positions=Array.from({length:7},(_,k)=>{const p=pos3nps(k,{root:'G',q:'maj7'},'cs');return{name:'Gメジャー 3音/弦',r:p.r};});
+    S.view.posIdx=0;
+  }
+  if(S.blocks&&S.blocks.length){S.blocks.forEach(b=>S.positions.push({name:b.name,r:b.r}));S.blocks=[];} // 旧版の保存分を移行
+  if(!(S.view.posIdx>=-1&&S.view.posIdx<S.positions.length))S.view.posIdx=0;
+  if(S.view.posIdx>=0)selectPos(S.view.posIdx,true);
+}
+function selectPos(i,quiet){S.view.posIdx=i;const p=S.positions[i];S.view.block={name:`ポジション${i+1}`+(p.name?`（${p.name}）`:''),r:clone(p.r),off:0};S.view.win=true;if(!quiet)update();}
+/* 編集操作の結果を選択中のポジションへ書き戻す */
+function commitBlock(){
+  const i=S.view.posIdx;if(i<0||!S.positions[i])return;
+  S.positions[i].r=clone(S.view.block.r);S.view.block.off=0;
+  S.view.block.name=`ポジション${i+1}`+(S.positions[i].name?`（${S.positions[i].name}）`:'');
 }
 
 /* ================= 指板描画 ================= */
@@ -569,7 +601,7 @@ function demo(kind){
 
 /* ================= ステップ・練習メニュー ================= */
 const STEPS={
- 1:{t:'G7 ワンコード',d:'G7一発のバッキングで <b>コードトーン（R・3・5・♭7）だけ</b> でソロ。まずは1つのブロック（オレンジ枠）から出ずに、どの弦でもすぐコードトーンが見えるようにします。「7ポジション」のボタン1〜7（または自分で保存したブロック）で枠を切り替え、全ポジションで同じことができるようにしましょう。',
+ 1:{t:'G7 ワンコード',d:'G7一発のバッキングで <b>コードトーン（R・3・5・♭7）だけ</b> でソロ。まずは1つのブロック（オレンジ枠）から出ずに、どの弦でもすぐコードトーンが見えるようにします。「ポジション」の番号ボタン（キーボードの数字キーでも可）で枠を切り替え、全ポジションで同じことができるようにしましょう。各ポジションのフレットは「✎ フレットを編集」で自分の型に合わせて変えられます。',
    ex:['1ポジションでR→3→5→♭7を上行・下行（4分音符→8分音符）','3rdから／5thから／♭7thから始める4音アルペジオ','7ポジションすべてで同じ練習','2つのポジションをまたいで横移動しながらつなぐ','8分音符でコードトーンだけを使い2コーラス止まらずソロ']},
  2:{t:'4度進行（ブロック指定）',d:'G7→C7→F7→B♭7…の4度進行。<b>ブロック（ポジション）を1つ指定し、その枠から出ずに</b>コードを追いかけます。ブロックはコードが変わっても固定のままです。進むコードの数は「コードのグループ」（2〜4コード → 全12）で少しずつ増やします。点線リングは<b>次のコードのコードトーン</b>。チェンジの瞬間に、今いる場所から一番近い次のコードトーンへ移動します（ガイドトーン強調で3rd・7thだけ明るく表示）。',
    ex:['ブロックを1つ指定し、2コードのグループで、チェンジの1拍目に最も近いコードトーンへ着地','ガイドトーン：G7の♭7(F)→C7の3rd(E)のように半音で解決する線を弾く','4コード → 12コードへ拡張（ブロックは固定のまま）','1コード1小節に縮めて同じ練習','7ポジションすべてのブロックで12コード一周']},
@@ -602,22 +634,40 @@ function renderPanels(){
   const lm=S.tab==='cs'?[['deg','度数'],['name','音名']]:[['deg','度数（モード基準）'],['mmkey','度数（mmキー基準）'],['name','音名']];
   if(S.tab==='cs'&&S.view.label==='mmkey')S.view.label='deg';
   opts($('#labelMode'),lm,S.view.label);
-  $('#winOn').checked=S.view.win;$('#winW').value=S.view.width;$('#flip').checked=S.view.flip;
-  const BL=S.view.block;
+  $('#winOn').checked=S.view.win;$('#flip').checked=S.view.flip;
+  const BL=S.view.block,PI=S.view.posIdx;
   $('#winStartVal').textContent=blkTitle(BL);
-  const r6=(displayRoot()-4+12)%12,W5=S.view.width;
-  $('#posBtns').innerHTML=[-1,1,4,6,9].map((o,i)=>{let st=r6+o;while(st<0)st+=12;if(st>S.view.frets-W5+1)st-=12;if(st<0)st+=12;
-    return`<button data-st="${st}" class="${sameR(BL.r,rectBlock(st,W5).r)?'on':''}" title="${st}〜${st+W5-1}f">${i+1}</button>`;}).join('');
+  const rng=r=>r.map(([a,b],s)=>`${s+1}弦 ${a<0?'なし':a+'〜'+b}`).join(' / ');
+  $('#posBtns').innerHTML=S.positions.map((p,i)=>`<button data-pos="${i}" class="${i===PI?'on':''}" title="${p.name?p.name+'\n':''}${rng(p.r)}" style="min-width:34px;font-weight:700">${i+1}</button>`).join('');
+  $('#posDel').disabled=PI<0||S.positions.length<=1;
   const{ch}=curChord(),st7=scaleSteps(ch);
-  $('#pos7Btns').innerHTML=st7.map((x,k)=>`<button data-p7="${k}" class="${sameR(BL.r,pos3nps(k).r)?'on':''}" title="6弦の ${fmtT(x.tok)} から3音/弦">${k+1}<span class="tip"> ${fmtT(x.tok)}</span></button>`).join('');
-  $('#savedBlks').innerHTML=S.blocks.length?S.blocks.map((b,i)=>`<span class="row" style="gap:0"><button data-load="${i}" class="${sameR(BL.r,b.r)?'on':''}" style="border-radius:7px 0 0 7px">${b.name}</button><button data-del="${i}" title="削除" style="border-radius:0 7px 7px 0;border-left:none">×</button></span>`).join('')
-    :'<span class="tip">（まだありません。「✎ ブロックを編集」で作って保存できます）</span>';
+  $('#pos7Btns').innerHTML=st7.map((x,k)=>`<button data-p7="${k}" class="${PI<0&&sameR(BL.r,pos3nps(k).r)?'on':''}" title="6弦の ${fmtT(x.tok)} から3音/弦">${fmtT(x.tok)}</button>`).join('');
+  $('#pos7Tip').textContent=editing&&PI>=0?`← 押すとポジション${PI+1}にこの形が入ります`:`（${chordLabel(ch)}のスケール・表示のみ）`;
   $('#editBlk').classList.toggle('on',editing);$('#blkEditor').classList.toggle('hidden',!editing);
+  if(editing){
+    $('#editTitle').textContent=PI>=0?`ポジション${PI+1} を編集中`:'表示中の形を編集中（番号のポジションには保存されません。保存したいときは「＋ 追加」）';
+    if(document.activeElement!==$('#blkName'))$('#blkName').value=PI>=0?(S.positions[PI].name||''):'';
+    $('#blkName').disabled=PI<0;
+    if(!$('#blkEditor').contains(document.activeElement)){const u=BL.r.filter(([a])=>a>=0);
+      if(u.length){$('#bulkFrom').value=Math.min(...u.map(x=>x[0]));$('#bulkTo').value=Math.max(...u.map(x=>x[1]));$('#bulkStart').value=Math.min(...u.map(x=>x[0]));}}
+  }
   if(editing&&!$('#blkEditor').contains(document.activeElement))
     $('#blkRows').innerHTML=BL.r.map(([a,b],s)=>`<span style="color:var(--sub)">${s+1}弦</span>
       <input type="number" min="0" max="${S.view.frets}" data-s="${s}" data-e="0" value="${a<0?'':a}" style="width:58px">
       <span>〜</span><input type="number" min="0" max="${S.view.frets}" data-s="${s}" data-e="1" value="${a<0?'':b}" style="width:58px">
       <span class="tip">f</span><button data-clr="${s}">なし</button>`).join('');
+  // ページ上部のコード選択
+  if(S.tab==='cs'){const c=S.cs,fixed=c.prog.startsWith('251');
+    $('#topRootLbl').textContent=c.prog==='cycle'?'開始':fixed?'キー':'ルート';
+    opts($('#topRoot'),ROOTS.map(r=>[r,fmt(r)]),c.root);
+    $('#topQLbl').textContent='コード';
+    $('#topQ').innerHTML=fixed?`<span class="tip">（II-V-I ではコードタイプは自動）</span>`:CS_QS.map(q=>`<button data-tq="${q}" class="${c.q===q?'on':''}" title="${Q[q].sn}">${Q[q].sym}</button>`).join('');
+  }else{const m=S.mm;
+    $('#topRootLbl').textContent=m.spec==='key'?'キー':'ルート';
+    opts($('#topRoot'),(m.spec==='key'?MMKEYS:ROOTS).map(r=>[r,fmt(r)]),m.spec==='key'?m.key:m.root);
+    $('#topQLbl').textContent='モード';
+    $('#topQ').innerHTML=MODES.map((md,i)=>`<button data-tm="${i+1}" class="${m.mode===i+1?'on':''}" title="${md.use}">${i+1}. ${md.n}</button>`).join('');
+  }
   if(S.tab==='cs'){
     const c=S.cs;
     $('#steps').innerHTML=[1,2,3,4].map(n=>{const ex=STEPS[n].ex,d=ex.filter((_,i)=>S.checks[n+'-'+i]).length;
@@ -681,38 +731,48 @@ $('#click').onchange=e=>{S.click=e.target.value;save();};
 document.querySelectorAll('.vol').forEach(el=>el.oninput=()=>{S.vol[el.dataset.k]=+el.value;if(bus[el.dataset.k])bus[el.dataset.k].gain.value=+el.value;save();});
 $('#labelMode').onchange=e=>{S.view.label=e.target.value;update();};
 $('#winOn').onchange=e=>{S.view.win=e.target.checked;update();};
-$('#winW').onchange=e=>{const BL=S.view.block,a=BL.r[0][0],w=+e.target.value;
-  if(BL.r.every(x=>sameR(x,BL.r[0]))&&a>=0)S.view.block=rectBlock(a,w);S.view.width=w;update();};
 $('#flip').onchange=e=>{S.view.flip=e.target.checked;update();};
 const moveWin=d=>{ // ブロック全体を平行移動（形はそのまま）
   const BL=S.view.block,used=BL.r.filter(([a])=>a>=0);if(!used.length)return;
   const lo=Math.min(...used.map(x=>x[0])),hi=Math.max(...used.map(x=>x[1]));
   if(lo+d<0||hi+d>S.view.frets)return;
   BL.r=BL.r.map(([a,b])=>a<0?[a,b]:[a+d,b+d]);
-  if(BL.r.every(x=>sameR(x,BL.r[0]))){BL.name=`${BL.r[0][0]}〜${BL.r[0][1]}f`;BL.off=0;}
-  else BL.off=(BL.off||0)+d;
+  if(editing&&S.view.posIdx>=0)commitBlock(); // 編集中はポジションの定義ごと移動
+  else BL.off=(BL.off||0)+d;                   // 通常は表示だけずらす（定義は変わらない）
   update();};
 const blkTitle=BL=>BL.name+(BL.off?` [${BL.off>0?'+':''}${BL.off}f]`:'');
 $('#winL').onclick=()=>moveWin(-1);$('#winR').onclick=()=>moveWin(1);
-$('#posBtns').onclick=e=>{const b=e.target.closest('[data-st]');if(b){S.view.block=rectBlock(+b.dataset.st,S.view.width);S.view.win=true;update();}};
-$('#pos7Btns').onclick=e=>{const b=e.target.closest('[data-p7]');if(b){S.view.block=pos3nps(+b.dataset.p7);S.view.win=true;update();}};
-$('#savedBlks').onclick=e=>{const l=e.target.closest('[data-load]'),d=e.target.closest('[data-del]');
-  if(l){S.view.block=JSON.parse(JSON.stringify(S.blocks[+l.dataset.load]));S.view.win=true;update();}
-  if(d){const b=S.blocks[+d.dataset.del];if(confirm(`ブロック「${b.name}」を削除しますか？`)){S.blocks.splice(+d.dataset.del,1);update();}}};
-$('#editBlk').onclick=()=>{editing=!editing;if(editing){S.view.win=true;$('#blkName').value=blkTitle(S.view.block);}update();};
+/* 形を変えたあと：選択中のポジションがあればその定義に保存、なければ一時的な形として表示 */
+function afterEdit(){if(S.view.posIdx>=0)commitBlock();else{S.view.block.name='カスタム（未保存）';S.view.block.off=0;}update();}
+const clampF=x=>Math.max(0,Math.min(S.view.frets,x));
+$('#posBtns').onclick=e=>{const b=e.target.closest('[data-pos]');if(b)selectPos(+b.dataset.pos);};
+$('#posAdd').onclick=()=>{ // 今表示中の形をコピーして末尾に追加
+  S.positions.push({name:'',r:clone(S.view.block.r)});selectPos(S.positions.length-1,true);editing=true;update();};
+$('#posDel').onclick=()=>{const i=S.view.posIdx;if(i<0||S.positions.length<=1)return;
+  if(!confirm(`ポジション${i+1} を削除しますか？（後ろの番号は1つずつ繰り上がります）`))return;
+  S.positions.splice(i,1);selectPos(Math.min(i,S.positions.length-1));};
+$('#pos7Btns').onclick=e=>{const b=e.target.closest('[data-p7]');if(!b)return;const p=pos3nps(+b.dataset.p7);
+  if(editing&&S.view.posIdx>=0){S.view.block.r=p.r;afterEdit();}      // 編集中：選択中のポジションに入れる
+  else{S.view.posIdx=-1;S.view.block=p;S.view.win=true;update();}};   // 通常：参考表示のみ
+$('#editBlk').onclick=()=>{editing=!editing;
+  if(editing&&S.view.posIdx>=0&&S.view.block.off)selectPos(S.view.posIdx,true); // ずらし表示中なら元の定義に戻してから編集
+  if(editing)S.view.win=true;update();};
 $('#blkDone').onclick=()=>{editing=false;update();};
-$('#blkSave').onclick=()=>{const name=($('#blkName').value||'').trim()||blkTitle(S.view.block);
-  S.view.block.name=name;S.view.block.off=0;const blk={name,r:JSON.parse(JSON.stringify(S.view.block.r))};
-  const i=S.blocks.findIndex(b=>b.name===name);if(i>=0)S.blocks[i]=blk;else S.blocks.push(blk);update();};
+$('#blkName').oninput=e=>{const i=S.view.posIdx;if(i<0)return;S.positions[i].name=e.target.value.slice(0,40);commitBlock();$('#winStartVal').textContent=blkTitle(S.view.block);save();
+  $('#posBtns').querySelectorAll('button')[i].title=S.positions[i].name;};
+$('#bulkApply').onclick=()=>{let a=parseInt($('#bulkFrom').value),b=parseInt($('#bulkTo').value);if(isNaN(a)||isNaN(b))return alert('開始と終了のフレットを入れてください');
+  a=clampF(a);b=clampF(b);S.view.block.r=Array.from({length:6},()=>[Math.min(a,b),Math.max(a,b)]);afterEdit();};
+$('#bulkApply2').onclick=()=>{const a=parseInt($('#bulkStart').value),w=+$('#bulkW').value;if(isNaN(a))return alert('開始フレットを入れてください');
+  S.view.block.r=Array.from({length:6},()=>[clampF(a),clampF(a+w-1)]);afterEdit();};
 $('#blkRows').onchange=e=>{const el=e.target;if(el.dataset.s===undefined)return;const s=+el.dataset.s;
   const ins=document.querySelectorAll(`#blkRows input[data-s="${s}"]`);let a=parseInt(ins[0].value),b=parseInt(ins[1].value);
   if(isNaN(a)&&isNaN(b))S.view.block.r[s]=[-1,-1];
-  else{if(isNaN(a))a=b;if(isNaN(b))b=a;a=Math.max(0,Math.min(S.view.frets,a));b=Math.max(0,Math.min(S.view.frets,b));S.view.block.r[s]=[Math.min(a,b),Math.max(a,b)];}
-  S.view.block.name='カスタム';S.view.block.off=0;el.blur();update();};
-$('#blkRows').onclick=e=>{const c=e.target.closest('[data-clr]');if(c){S.view.block.r[+c.dataset.clr]=[-1,-1];S.view.block.name='カスタム';S.view.block.off=0;update();}};
+  else{if(isNaN(a))a=b;if(isNaN(b))b=a;a=clampF(a);b=clampF(b);S.view.block.r[s]=[Math.min(a,b),Math.max(a,b)];}
+  el.blur();afterEdit();};
+$('#blkRows').onclick=e=>{const c=e.target.closest('[data-clr]');if(c){S.view.block.r[+c.dataset.clr]=[-1,-1];afterEdit();}};
 function editCell(s,f){let[a,b]=S.view.block.r[s];
   if(a<0){a=b=f;}else if(f<a)a=f;else if(f>b)b=f;else if(f===a&&f===b){a=b=-1;}else if(f===a)a++;else if(f===b)b--;else return;
-  S.view.block.r[s]=[a,b];S.view.block.name='カスタム';S.view.block.off=0;update();}
+  S.view.block.r[s]=[a,b];afterEdit();}
 $('#demoArp').onclick=()=>demo('arp');$('#demoScale').onclick=()=>demo('scale');
 $('#board').onclick=e=>{const r=e.target.closest('[data-m]');if(!r)return;initAudio();
   if(editing){const[s,f]=r.dataset.id.split('_').map(Number);editCell(s,f);}pluck(+r.dataset.m,AC.currentTime+0.01,0.9);
@@ -723,6 +783,9 @@ $('#steps').onclick=e=>{const b=e.target.closest('[data-step]');if(b)applyStep(+
 $('#csProg').onchange=e=>{S.cs.prog=e.target.value;S.cs.blk=0;viewIdx=0;update();};
 $('#csRoot').onchange=e=>{S.cs.root=e.target.value;S.cs.blk=0;viewIdx=0;update();};
 $('#csQ').onchange=e=>{S.cs.q=e.target.value;update();};
+$('#topRoot').onchange=e=>{const v=e.target.value;if(S.tab==='cs'){S.cs.root=v;S.cs.blk=0;}else if(S.mm.spec==='key')S.mm.key=v;else S.mm.root=v;viewIdx=0;update();};
+$('#topQ').onclick=e=>{const q=e.target.closest('[data-tq]'),m=e.target.closest('[data-tm]');
+  if(q){S.cs.q=q.dataset.tq;update();}if(m){S.mm.mode=+m.dataset.tm;viewIdx=0;update();}};
 $('#csBpc').onchange=e=>{S.cs.bpc=+e.target.value;update();};
 $('#bsBtns').onclick=e=>{const b=e.target.closest('[data-bs]');if(b){S.cs.bs=+b.dataset.bs;S.cs.blk=0;viewIdx=0;update();}};
 $('#blkBtns').onclick=e=>{const b=e.target.closest('[data-blk]');if(b){S.cs.blk=+b.dataset.blk;viewIdx=0;update();}};
@@ -741,19 +804,20 @@ $('#diaBtns').onclick=e=>{const b=e.target.closest('[data-dia]');if(!b)return;co
   if(S.mm.spec==='root')S.mm.root=ROOTS[pcOf(spell(key,MM[d-1]))];S.mm.mode=d;viewIdx=0;update();};
 document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)&&e.target.type!=='checkbox'&&e.target.type!=='range')return;
   if(e.code==='Space'){e.preventDefault();playing?stop():start();}
-  if(e.code==='ArrowLeft'){e.preventDefault();moveWin(-1);}if(e.code==='ArrowRight'){e.preventDefault();moveWin(1);}});
+  if(e.code==='ArrowLeft'){e.preventDefault();moveWin(-1);}if(e.code==='ArrowRight'){e.preventDefault();moveWin(1);}
+  if(/^Digit[1-9]$/.test(e.code)){const i=+e.code.slice(5)-1;if(S.positions[i])selectPos(i);}});
 
 /* --- 共有リンク（URLの #share= に保存ブロックと設定を詰める。サーバー不要） --- */
 const b64e=s=>{const by=new TextEncoder().encode(s);let bin='';by.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
 const b64d=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');const bin=atob(s);return new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)));};
 function makeShareURL(){
-  const data={v:1,blocks:S.blocks,block:S.view.block,
+  const data={v:2,positions:S.positions,posIdx:S.view.posIdx,block:S.view.block,
     settings:{tab:S.tab,step:S.step,bpm:S.bpm,swing:S.swing,cs:S.cs,mm:S.mm,view:{label:S.view.label,flip:S.view.flip,width:S.view.width,win:S.view.win}}};
   return location.href.split('#')[0]+'#share='+b64e(JSON.stringify(data));
 }
 $('#shareBtn').onclick=async()=>{
   const url=makeShareURL(),msg=$('#shareMsg');
-  try{await navigator.clipboard.writeText(url);msg.textContent=`コピーしました（ブロック${S.blocks.length}件＋今の設定）`;}
+  try{await navigator.clipboard.writeText(url);msg.textContent=`コピーしました（ポジション${S.positions.length}個＋今の設定）`;}
   catch(e){prompt('このリンクをコピーして送ってください',url);msg.textContent='';}
   setTimeout(()=>msg.textContent='',4000);
 };
@@ -762,12 +826,17 @@ function importShare(){
   history.replaceState(null,'',location.href.split('#')[0]); // 再読み込みで二重に取り込まないよう消す
   let d;try{d=JSON.parse(b64d(m[1]));}catch(e){alert('共有リンクを読み取れませんでした（リンクが途中で切れている可能性があります）。');return;}
   const valid=b=>b&&typeof b.name==='string'&&Array.isArray(b.r)&&b.r.length===6&&b.r.every(x=>Array.isArray(x)&&x.length===2&&x.every(Number.isInteger));
-  const blocks=(Array.isArray(d.blocks)?d.blocks:[]).filter(valid);
-  const msg=`共有リンクを開きました。\n\n・ブロック ${blocks.length}件：${blocks.map(b=>b.name).join('、')||'なし'}\n・練習の設定（進行・コード・テンポなど）\n\n読み込みますか？\n（ブロックは今の保存分に追加されます。同じ名前がある場合は「(共有)」を付けて追加）`;
+  // v2 = positions / v1（旧版）= blocks
+  const pos=(Array.isArray(d.positions)?d.positions:Array.isArray(d.blocks)?d.blocks:[]).map(p=>p&&({name:typeof p.name==='string'?p.name:'',r:p.r})).filter(valid)
+    .map(p=>({name:p.name.slice(0,40),r:p.r.map(([a,c])=>a<0?[-1,-1]:[Math.max(0,Math.min(24,a)),Math.max(0,Math.min(24,c))])}));
+  const msg=`共有リンクを開きました。\n\n・ポジション ${pos.length}個\n・練習の設定（進行・コード・テンポなど）\n\n読み込みますか？`;
   if(!confirm(msg))return;
-  blocks.forEach(b=>{let name=b.name.slice(0,60);while(S.blocks.some(x=>x.name===name))name+='(共有)';
-    S.blocks.push({name,r:b.r.map(([a,c])=>[Math.max(-1,Math.min(24,a)),Math.max(-1,Math.min(24,c))])});});
-  if(valid(d.block))S.view.block={name:d.block.name.slice(0,60),r:d.block.r,off:+d.block.off||0};
+  if(pos.length){
+    if(confirm(`ポジションの読み込み方を選んでください。\n\nOK：今のポジション（${S.positions.length}個）を共有されたもの（${pos.length}個）に置き換える\nキャンセル：今のポジションの後ろに追加する（${S.positions.length+1}番〜）`))S.positions=pos;
+    else S.positions=S.positions.concat(pos);
+  }
+  if(Number.isInteger(d.posIdx)&&d.posIdx>=0&&S.positions[d.posIdx]&&pos.length&&S.positions===pos)S.view.posIdx=d.posIdx;
+  else if(pos.length)S.view.posIdx=S.positions.length-pos.length;
   const st=d.settings||{};
   if(st.cs)S.cs=merge(JSON.parse(JSON.stringify(DEF.cs)),st.cs);
   if(st.mm)S.mm=merge(JSON.parse(JSON.stringify(DEF.mm)),st.mm);
@@ -781,7 +850,10 @@ function importShare(){
 }
 
 /* --- 初期化 --- */
+S.tab='cs';if(!S.cs.prog.startsWith('251'))S.cs.q='maj7'; // 開いた瞬間は M7
+initPositions();
 importShare();
+if(S.view.posIdx>=0&&S.positions[S.view.posIdx])selectPos(S.view.posIdx,true);
 $('#bpm').value=S.bpm;$('#bpmVal').textContent=S.bpm;$('#swing').value=S.swing;$('#countIn').checked=S.countIn;$('#click').value=S.click;
 document.querySelectorAll('.vol').forEach(el=>el.value=S.vol[el.dataset.k]);
 update();
