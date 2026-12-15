@@ -222,7 +222,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
       <span class="tip">このタイプの全ポジション一括：</span>
       <select id="admShift"><option value="-1">1f 下げる</option><option value="1">1f 上げる</option></select>
       <button id="admShiftBtn">実行</button>
-      <span class="tip">※フレットはルート＝G のときの位置で入力（ほかのキーでは自動で移動）</span>
+      <span class="tip" id="admRootTip"></span>
     </div>
     <div style="overflow-x:auto"><table id="admTable" class="admT"></table></div>
     <div class="row" style="margin-top:10px">
@@ -375,6 +375,7 @@ const DEF={
  view:{label:'deg',win:true,width:5,flip:false,frets:17,posIdx:0,follow:true,block:{name:'2〜6f',r:[[2,6],[2,6],[2,6],[2,6],[2,6],[2,6]]}},
  positions:null, // [{name:メモ, r:[[from,to]×6]}]  番号 = 配列の順番+1
  posDefault:'',  // 配られたデフォルト（JSON）。positions がこれと同じなら「未編集」
+ posFrame:0,     // フレットの保存形式（2＝新形式。古い保存データは起動時に変換）
  blocks:[],      // 旧版の「保存したブロック」（起動時にポジションへ移行）
  checks:{}
 };
@@ -470,10 +471,20 @@ function pos3nps(k,ch=curChord().ch,tab=S.tab,tun=TUN){
 /* ---- ポジション（番号付き・ユーザー定義） ---- */
 const clone=o=>JSON.parse(JSON.stringify(o));
 /* ---- ポジションはコードタイプ別（○7, ○M7, ○m7 …）に定義 ----
-   S.posSets = { common:[…], '7':[…], 'maj7':[…] … }（フレットはルート=G のときの位置で保存）
-   専用の定義がないコードタイプは common（共通）を使う。S.positions は今使っている一覧への参照 */
+   S.posSets = { common:[…], '7':[…], 'maj7':[…] … }
+   専用の定義がないコードタイプは common（共通）を使う。S.positions は今使っている一覧への参照
+
+   ★フレットの保存方法（posFrame=2）：
+   「表示フレット − baseShift(ルート)」で保存する。baseShift = (最低音弦でのルートのフレット 0〜11) − 11 なので常に 0 以下、
+   保存値は必ず 0 以上になり、どのルートで入れた位置も（2f と 14f のようなオクターブ違いも）区別して元に戻せる。
+   表示するときは 保存値 + baseShift(ルート)。指板に収まらなければ ±12 する。 */
 const REF_ROOT='G';
-const BUILTIN_POS=(inst=S.inst)=>{const I=INSTS[inst];return Array.from({length:7},(_,k)=>({name:'Gメジャー '+I.shape,r:pos3nps(k,{root:'G',q:'maj7'},'cs',I.tun).r}));};
+const rootFret=(root,tun=TUN)=>((pcOf(root)-tun[tun.length-1])%12+12)%12;
+const baseShift=(root,tun=TUN)=>rootFret(root,tun)-11;
+/* 旧形式（ルート=G のときのフレット）→ 新形式 */
+const fromG=(r,tun=TUN)=>shiftR(r,-baseShift(REF_ROOT,tun));
+const setsFromG=(sets,tun=TUN)=>{const o={};for(const k in sets)o[k]=sets[k].map(p=>({name:p.name,r:fromG(p.r,tun)}));return o;};
+const BUILTIN_POS=(inst=S.inst)=>{const I=INSTS[inst];return Array.from({length:7},(_,k)=>({name:'Gメジャー '+I.shape,r:fromG(pos3nps(k,{root:'G',q:'maj7'},'cs',I.tun).r,I.tun)}));};
 const BUILTIN_SETS=(inst=S.inst)=>({common:BUILTIN_POS(inst)});
 const qSym=q=>q==='common'?'共通':'○'+Q[q].sym;
 /* 今選んでいるコードタイプ（4度進行の再生中もコードごとには変えない＝ポジション固定） */
@@ -486,9 +497,12 @@ const activeKey=()=>S.posSets&&S.posSets[selQ()]?selQ():'common';
 const toSets=(d,n)=>{if(!d)return null;if(Array.isArray(d))d={positions:d};
   const out=cleanSets(d.sets&&typeof d.sets==='object'?d.sets:{common:d.positions},n);
   return out.common?out:null;};
-/* defaults.json の中身：ギター = {sets:{…}}、ベース = {"bass4":{sets:{…}}, "bass5":{sets:{…}}} */
-const parseMaster=d=>{if(!d)return null;const m={guitar:toSets(d,6)};
-  if(d.bass4)m.bass4=toSets(d.bass4,4);if(d.bass5)m.bass5=toSets(d.bass5,5);return m;};
+/* defaults.json の中身：ギター = {sets:{…}}、ベース = {"bass4":{sets:{…}}, "bass5":{sets:{…}}}
+   "frame":2 があれば新形式、なければ旧形式（ルート=G のフレット）として読み替える */
+const parseMaster=d=>{if(!d)return null;const old=d.frame!==2;
+  const one=(src,inst)=>{const s=toSets(src,INSTS[inst].tun.length);return s&&old?setsFromG(s,INSTS[inst].tun):s;};
+  const m={guitar:one(d,'guitar')};
+  if(d.bass4)m.bass4=one(d.bass4,'bass4');if(d.bass5)m.bass5=one(d.bass5,'bass5');return m;};
 let MASTER=null; // {guitar:sets, bass4:sets, bass5:sets}
 const defaultSets=(inst=S.inst)=>clone(MASTER&&MASTER[inst]||BUILTIN_SETS(inst));
 /* 配られたデフォルトから一度も編集していないか（していなければ、マスター更新時に新しい値へ差し替える） */
@@ -514,38 +528,49 @@ function linkPositions(force){
   S.positions=l;if(!(S.view.posIdx>=-1&&S.view.posIdx<l.length))S.view.posIdx=0;
   if(S.view.posIdx>=0)selectPos(S.view.posIdx,true);
 }
-/* r を d（または d-12）だけ移動。0〜maxF に収まり、移動が小さい方を選ぶ */
-function fitShift(r,d,maxF){d=((d%12)+12)%12;if(!d)return 0;
+/* 保存値 r を表示するときの移動量：まず baseShift、指板（0〜maxF）に収まらなければ ±12 */
+function fitShift(r,d,maxF){
   const used=r.filter(([a])=>a>=0);if(!used.length)return d;
-  const lo=Math.min(...used.map(x=>x[0])),hi=Math.max(...used.map(x=>x[1])),fits=x=>lo+x>=0&&hi+x<=maxF;
-  return[d,d-12].filter(fits).sort((x,y)=>Math.abs(x)-Math.abs(y))[0]??(lo+d-12>=0?d-12:d);}
+  const lo=Math.min(...used.map(x=>x[0])),hi=Math.max(...used.map(x=>x[1]));
+  const c=[d,d+12,d-12,d+24,d-24];
+  return c.find(x=>lo+x>=0&&hi+x<=maxF)??c.find(x=>lo+x>=0)??d;}
+/* 旧形式（ルート=G のフレット）で保存されていたデータを、新形式に一度だけ変換 */
+function migrateFrame(){
+  if(S.posFrame===2)return;
+  const conv=(sets,tun)=>sets&&typeof sets==='object'?setsFromG(cleanSets(sets,tun.length),tun):sets;
+  const convDef=(def,tun)=>{try{return def?JSON.stringify(conv(JSON.parse(def),tun)):def;}catch(e){return '';}};
+  if(S.posSets){S.posSets=conv(S.posSets,TUN);S.posDefault=convDef(S.posDefault,TUN);}
+  for(const k in S.instSets){const st=S.instSets[k];if(!INSTS[k]||!st)continue;st.sets=conv(st.sets,INSTS[k].tun);st.def=convDef(st.def,INSTS[k].tun);}
+  S.posFrame=2;
+}
 function initPositions(){
   if(!INSTS[S.inst])S.inst='guitar';TUN=INSTS[S.inst].tun;
+  if(S.posFrame!==2&&S.posSets)migrateFrame();
   if(S.posSets&&typeof S.posSets==='object')S.posSets=cleanSets(S.posSets); // 弦の数が合わないものは捨てる
   if(!S.posSets||typeof S.posSets!=='object'||!Array.isArray(S.posSets.common)||!S.posSets.common.length){
     if(Array.isArray(S.positions)&&S.positions.length){ // 旧版（1つの一覧＋基準キー）から移行 → 共通に
-      const pr=S.posRoot||REF_ROOT,d=pcOf(REF_ROOT)-pcOf(pr);
-      S.posSets={common:S.positions.map(p=>({name:p.name||'',r:shiftR(p.r,fitShift(p.r,d,S.view.frets))}))};
+      const pr=ROOTS.includes(S.posRoot)?S.posRoot:REF_ROOT;
+      S.posSets={common:S.positions.map(p=>({name:p.name||'',r:shiftR(p.r,-baseShift(pr))}))};
     }else{resetPositions();}
   }
+  S.posFrame=2;
   if(S.blocks&&S.blocks.length){S.blocks.forEach(b=>S.posSets.common.push({name:b.name,r:b.r}));S.blocks=[];} // さらに古い版の保存分
   S.positions=null;linkPositions(true);
 }
-/* ---- 移調：保存はルート=G の位置。選んだルートに合わせて平行移動して表示 ----
-   例：○7 のポジション → D7 を選ぶと G7 の形から 5f 下（または 7f 上）へ。指板に収まる方の、移動量が小さい方を使う */
+/* ---- 移調：選んだルートに合わせて平行移動して表示（「ルートに合わせて移動」を外すと G の位置で固定） ---- */
 const selRoot=()=>S.tab==='cs'?S.cs.root:S.mm.prog==='251m'?mmKeyName():mmModeRoot();
+const viewRoot=()=>S.view.follow?selRoot():REF_ROOT;
 const shiftR=(r,d)=>r.map(([a,b])=>a<0?[a,b]:[a+d,b+d]);
-const posShift=r=>S.view.follow?fitShift(r,pcOf(selRoot())-pcOf(REF_ROOT),S.view.frets):0;
-const posTitle=(i,tr)=>(activeKey()!=='common'?qSym(activeKey())+' ':'')+`ポジション${i+1}`+(S.positions[i].name?`（${S.positions[i].name}）`:'')+(tr?` → ${fmt(selRoot())} ${tr>0?'+':''}${tr}f`:'');
+const posShift=r=>fitShift(r,baseShift(viewRoot()),S.view.frets);
+const toView=r=>shiftR(r,posShift(r));                // 保存値 → 表示フレット
+const toStore=r=>shiftR(r,-baseShift(viewRoot()));    // 表示フレット → 保存値（入れた位置がそのまま戻る）
+const posTitle=(i,tr)=>(activeKey()!=='common'?qSym(activeKey())+' ':'')+`ポジション${i+1}`+(S.positions[i].name?`（${S.positions[i].name}）`:'');
 function selectPos(i,quiet){S.view.posIdx=i;const p=S.positions[i],tr=posShift(p.r);
   S.view.block={name:posTitle(i,tr),r:shiftR(p.r,tr),off:0,tr};S.view.win=true;if(!quiet)update();}
-/* 編集操作の結果を選択中のポジションへ書き戻す（移調して表示中なら基準キーの位置に戻して保存） */
+/* 編集操作の結果を選択中のポジションへ書き戻す */
 function commitBlock(){
-  const i=S.view.posIdx;if(i<0||!S.positions[i])return;const BL=S.view.block,tr=BL.tr||0;
-  const back=d=>BL.r.map(([a,b])=>a<0?[-1,-1]:[a+d,b+d]); // -1（使わない弦）はそのまま
-  const used=BL.r.filter(([a])=>a>=0),lo=used.length?Math.min(...used.map(x=>x[0]))-tr:0,hi=used.length?Math.max(...used.map(x=>x[1]))-tr:0;
-  const r=back(lo<0?12-tr:(hi>S.view.frets&&lo>=12)?-12-tr:-tr);
-  S.positions[i].r=r;BL.off=0;BL.name=posTitle(i,tr);
+  const i=S.view.posIdx;if(i<0||!S.positions[i])return;const BL=S.view.block;
+  S.positions[i].r=toStore(BL.r);BL.tr=posShift(S.positions[i].r);BL.off=0;BL.name=posTitle(i,BL.tr);
 }
 /* コードタイプやルートが変わったら、使う一覧を切り替え／移調し直す */
 function retranspose(){linkPositions();const i=S.view.posIdx;if(i<0||!S.positions[i])return;
@@ -805,7 +830,7 @@ function renderPanels(){
   const BL=S.view.block,PI=S.view.posIdx;
   $('#winStartVal').textContent=blkTitle(BL);
   const rng=r=>r.map(([a,b],s)=>`${s+1}弦 ${a<0?'なし':a+'〜'+b}`).join(' / ');
-  $('#posBtns').innerHTML=S.positions.map((p,i)=>`<button data-pos="${i}" class="${i===PI?'on':''}" title="${p.name?p.name+'\n':''}${rng(p.r)}" style="min-width:34px;font-weight:700">${i+1}</button>`).join('');
+  $('#posBtns').innerHTML=S.positions.map((p,i)=>`<button data-pos="${i}" class="${i===PI?'on':''}" title="${p.name?p.name+'\n':''}${rng(toView(p.r))}" style="min-width:34px;font-weight:700">${i+1}</button>`).join('');
   $('#posDel').disabled=PI<0||S.positions.length<=1;
   $('#posFollow').checked=S.view.follow;
   opts($('#instSel'),Object.entries(INSTS).map(([k,v])=>[k,v.name]),S.inst);
@@ -1000,7 +1025,7 @@ document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].include
 const b64e=s=>{const by=new TextEncoder().encode(s);let bin='';by.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
 const b64d=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');const bin=atob(s);return new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)));};
 function makeShareURL(){
-  const data={v:3,inst:S.inst,sets:S.posSets,posIdx:S.view.posIdx,
+  const data={v:4,frame:2,inst:S.inst,sets:S.posSets,posIdx:S.view.posIdx,
     settings:{tab:S.tab,step:S.step,bpm:S.bpm,swing:S.swing,cs:S.cs,mm:S.mm,view:{label:S.view.label,flip:S.view.flip,width:S.view.width,win:S.view.win}}};
   return location.href.split('#')[0]+'#share='+b64e(JSON.stringify(data));
 }
@@ -1021,7 +1046,7 @@ function consumeShare(){if(!shareData)return;const d=shareData;shareData=null;ap
   linkPositions(true);syncControls();update();}
 const validPos=(b,n=NS())=>b&&typeof b.name==='string'&&Array.isArray(b.r)&&b.r.length===n&&b.r.every(x=>Array.isArray(x)&&x.length===2&&x.every(Number.isInteger));
 const cleanPos=(list,n=NS())=>(Array.isArray(list)?list:[]).map(p=>p&&({name:typeof p.name==='string'?p.name:'',r:p.r})).filter(p=>validPos(p,n))
-    .map(p=>({name:p.name.slice(0,40),r:p.r.map(([a,c])=>a<0?[-1,-1]:[Math.max(0,Math.min(24,a)),Math.max(0,Math.min(24,c))])}));
+    .map(p=>({name:p.name.slice(0,40),r:p.r.map(([a,c])=>a<0?[-1,-1]:[Math.max(0,Math.min(36,a)),Math.max(0,Math.min(36,c))])}));
 /* {common:[…], '7':[…]…} を検証して整える（不正なものは捨てる） */
 function cleanSets(src,n=NS()){const out={};if(!src||typeof src!=='object')return out;
   for(const k in src){if(k!=='common'&&!Q[k])continue;const l=cleanPos(src[k],n);if(l.length)out[k]=l;}return out;}
@@ -1030,9 +1055,9 @@ function applyShare(d){
   let sets;
   const di=INSTS[d.inst]?d.inst:'guitar'; // 共有された楽器に切り替えてから読む
   if(di!==S.inst){if(!confirm(`この共有リンクは「${INSTS[di].name}」用です。楽器を${INSTS[di].name}に切り替えて読み込みますか？`))return;switchInst(di);}
-  if(d.sets)sets=cleanSets(d.sets);
-  else{const pos=cleanPos(Array.isArray(d.positions)?d.positions:d.blocks),dd=pcOf(REF_ROOT)-pcOf(ROOTS.includes(d.posRoot)?d.posRoot:REF_ROOT);
-    sets=pos.length?{common:pos.map(p=>({name:p.name,r:shiftR(p.r,fitShift(p.r,dd,S.view.frets))}))}:{};}
+  if(d.sets){sets=cleanSets(d.sets);if(d.frame!==2)sets=setsFromG(sets);} // v3 以前はルート=G のフレット
+  else{const pos=cleanPos(Array.isArray(d.positions)?d.positions:d.blocks),pr=ROOTS.includes(d.posRoot)?d.posRoot:REF_ROOT;
+    sets=pos.length?{common:pos.map(p=>({name:p.name,r:shiftR(p.r,-baseShift(pr))}))}:{};}
   const keys=Object.keys(sets),n=keys.reduce((a,k)=>a+sets[k].length,0);
   const msg=`共有リンクを開きました。\n\n・ポジション ${n}個（${keys.map(qSym).join('・')||'なし'}）\n・練習の設定（進行・コード・テンポなど）\n\n読み込みますか？`;
   if(!confirm(msg))return;
@@ -1086,6 +1111,7 @@ function admOpen(){if(!admAll[S.inst])admAll[S.inst]=defaultSets();admSets=admAl
   admKey=admSets[selQ()]?selQ():'common';admRender();}
 function admRender(){
   $('#admInst').textContent=INSTS[S.inst].name;
+  $('#admRootTip').textContent=`※フレットは、ページ上部で選んでいるルート（${fmt(viewRoot())}）のときの位置で表示・入力します（ほかのキーでは自動で移動）`;
   const defd=Object.keys(admSets);
   opts($('#admSet'),['common',...Object.keys(Q)].map(k=>[k,qSym(k)+(defd.includes(k)?(k==='common'?'':'（専用あり）'):'（共通を使用）')]),admKey);
   adm=admSets[admKey];
@@ -1096,8 +1122,9 @@ function admRender(){
   let h='<tr><th>No.</th><th>メモ</th>'+Array.from({length:NS()},(_,s)=>`<th>${s+1}弦</th>`).join('')+'<th>全弦一括（開始・幅）</th><th></th></tr>';
   adm.forEach((p,i)=>{
     h+=`<tr><td><button data-prev="${i}" title="指板にプレビュー">${i+1}</button></td><td><input type="text" data-name="${i}" value="${p.name.replace(/"/g,'&quot;')}" maxlength="40"></td>`;
-    p.r.forEach(([a,b],s)=>h+=`<td><input type="number" min="0" max="24" data-i="${i}" data-s="${s}" data-e="0" value="${a<0?'':a}">-<input type="number" min="0" max="24" data-i="${i}" data-s="${s}" data-e="1" value="${a<0?'':b}"></td>`);
-    const lo=Math.min(...p.r.filter(x=>x[0]>=0).map(x=>x[0]));
+    const vr=toView(p.r);
+    vr.forEach(([a,b],s)=>h+=`<td><input type="number" min="0" max="24" data-i="${i}" data-s="${s}" data-e="0" value="${a<0?'':a}">-<input type="number" min="0" max="24" data-i="${i}" data-s="${s}" data-e="1" value="${a<0?'':b}"></td>`);
+    const lo=Math.min(...vr.filter(x=>x[0]>=0).map(x=>x[0]));
     h+=`<td><input type="number" min="0" max="24" id="admSt${i}" value="${isFinite(lo)?lo:''}"><select id="admW${i}">${[3,4,5,6,7].map(w=>`<option${w===5?' selected':''}>${w}</option>`).join('')}</select><button data-bulk="${i}">適用</button></td>`;
     h+=`<td><button data-up="${i}" ${i?'':'disabled'}>↑</button><button data-dn="${i}" ${i<adm.length-1?'':'disabled'}>↓</button><button data-del="${i}" ${adm.length>1?'':'disabled'}>削除</button></td></tr>`;});
   $('#admTable').innerHTML=h;
@@ -1114,23 +1141,25 @@ $('#admTable').onchange=e=>{const el=e.target;
   if(el.dataset.name!==undefined){adm[+el.dataset.name].name=el.value.slice(0,40);admDirty();return;}
   if(el.dataset.s===undefined)return;const i=+el.dataset.i,s=+el.dataset.s;
   const ins=$('#admTable').querySelectorAll(`input[data-i="${i}"][data-s="${s}"]`);let a=parseInt(ins[0].value),b=parseInt(ins[1].value);
-  if(isNaN(a)&&isNaN(b))adm[i].r[s]=[-1,-1];
-  else{if(isNaN(a))a=b;if(isNaN(b))b=a;a=Math.max(0,Math.min(24,a));b=Math.max(0,Math.min(24,b));adm[i].r[s]=[Math.min(a,b),Math.max(a,b)];}
+  const vr=toView(adm[i].r); // 表は今のルートで表示しているので、表示フレットで直してから保存値に戻す
+  if(isNaN(a)&&isNaN(b))vr[s]=[-1,-1];
+  else{if(isNaN(a))a=b;if(isNaN(b))b=a;a=Math.max(0,Math.min(S.view.frets,a));b=Math.max(0,Math.min(S.view.frets,b));vr[s]=[Math.min(a,b),Math.max(a,b)];}
+  adm[i].r=toStore(vr);
   admRender();admPreview(i);admDirty();};
 $('#admTable').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.prev!==undefined)return admPreview(+d.prev);
   if(d.bulk!==undefined){const i=+d.bulk,a=parseInt($('#admSt'+i).value),w=+$('#admW'+i).value;if(isNaN(a))return alert('開始フレットを入れてください');
-    adm[i].r=Array.from({length:NS()},()=>[Math.max(0,a),Math.min(24,a+w-1)]);admRender();admPreview(i);admDirty();return;}
+    adm[i].r=toStore(Array.from({length:NS()},()=>[Math.max(0,a),Math.min(S.view.frets,a+w-1)]));admRender();admPreview(i);admDirty();return;}
   if(d.up!==undefined){const i=+d.up;[adm[i-1],adm[i]]=[adm[i],adm[i-1]];}
   if(d.dn!==undefined){const i=+d.dn;[adm[i+1],adm[i]]=[adm[i],adm[i+1]];}
   if(d.del!==undefined){if(!confirm(`デフォルトのポジション${+d.del+1}を削除しますか？`))return;adm.splice(+d.del,1);}
   admRender();admDirty();};
-$('#admAdd').onclick=()=>{if(!adm)return;adm.push({name:'',r:clone(adm.length?adm[adm.length-1].r:Array.from({length:NS()},()=>[5,8]))});admRender();admPreview(adm.length-1);admDirty();};
+$('#admAdd').onclick=()=>{if(!adm)return;adm.push({name:'',r:clone(adm.length?adm[adm.length-1].r:toStore(Array.from({length:NS()},()=>[5,8])))});admRender();admPreview(adm.length-1);admDirty();};
 $('#admFromMine').onclick=()=>{if(!confirm(`デフォルトを、今のあなたのポジション（${Object.keys(S.posSets).map(qSym).join('・')}）で置き換えますか？（まだ書き出しはされません）`))return;
   admSets=admAll[S.inst]=clone(S.posSets);if(!admSets[admKey])admKey='common';admRender();admDirty();};
 $('#admReload').onclick=()=>{admSets=admAll[S.inst]=defaultSets();if(!admSets[admKey])admKey='common';admRender();$('#admMsg').textContent='今のデフォルト値に戻しました';};
 $('#admShiftBtn').onclick=()=>{if(!adm)return;const d=+$('#admShift').value;
-  if(adm.some(p=>p.r.some(([a,b])=>a>=0&&(a+d<0||b+d>24))))return alert('0〜24フレットの範囲を超えるため移動できません');
+  if(adm.some(p=>p.r.some(([a,b])=>a>=0&&(a+d<0||b+d>36))))return alert('範囲を超えるため移動できません');
   adm.forEach(p=>p.r=p.r.map(([a,b])=>a<0?[a,b]:[a+d,b+d]));admRender();admDirty();};
 /* 保存 = defaults.json を書き出す（GitHub の defaults.json をこれで上書きすると全員に反映） */
 $('#admSave').onclick=()=>{
@@ -1144,7 +1173,7 @@ $('#admSave').onclick=()=>{
     all[inst]=sets;}
   const block=(sets,ind)=>'{\n'+ind+' "sets": {\n'+Object.keys(sets).map(k=>`${ind}  "${k}": [\n`+sets[k].map(p=>`${ind}   ${JSON.stringify(p)}`).join(',\n')+`\n${ind}  ]`).join(',\n')+`\n${ind} }\n${ind}}`;
   // ギターは一番外側の "sets"、ベースは "bass4" / "bass5" の中に入れる（古い版とも互換）
-  let txt=block(all.guitar,'').slice(0,-2);
+  let txt='{\n "frame": 2,'+block(all.guitar,'').slice(1,-2);
   for(const inst of ['bass4','bass5'])if(all[inst])txt+=`,\n "${inst}": `+block(all[inst],' ');
   txt+='\n}\n';
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download='defaults.json';
